@@ -10,14 +10,13 @@ load_dotenv()
 
 BACKLOG_FILE = Path(__file__).parent / "open_backlog.json"
 
-# TODO: Replace with Recaho's exact pre-set dropdown issue categories
 ISSUE_CATEGORIES = [
-    "Account & Login",
-    "Billing & Subscription",
-    "Order / Menu / QR Issue",
-    "Bug / Technical Error",
-    "Feature Request",
-    "Other",
+    "Application Issue",
+    "Data Issue",
+    "Printer Issue",
+    "Training Required",
+    "Setup Pending",
+    "Query",
 ]
 
 # Mock data — replace with your real Recaho DB / CRM / ticketing API calls
@@ -45,18 +44,18 @@ async def lookup_recaho_account(customer_email: str) -> p.ToolResult:
 
 @p.tool
 async def create_open_ticket(
-    name: str,
-    email: str,
-    contact: str,
-    issue_category: str,
-    summary: str,
-    image_url: str = "",
+    company_name: str,
+    email_id: str,
+    mobile_number: str,
+    issue_type: str,
+    description: str,
+    attachment_url: str = "",
 ) -> p.ToolResult:
     """Create a new ticket in Recaho's OPEN support backlog."""
-    if issue_category not in ISSUE_CATEGORIES:
+    if issue_type not in ISSUE_CATEGORIES:
         return p.ToolResult(
             data=(
-                f"Invalid issue_category '{issue_category}'. "
+                f"Invalid issue_type '{issue_type}'. "
                 f"Must be one of: {', '.join(ISSUE_CATEGORIES)}."
             )
         )
@@ -70,19 +69,23 @@ async def create_open_ticket(
     ticket = {
         "id": ticket_id,
         "status": "OPEN",
-        "name": name,
-        "email": email,
-        "contact": contact,
-        "issue": issue_category,
-        "image": image_url,
-        "summary": summary,
+        "company_name": company_name,
+        "email_id": email_id,
+        "mobile_number": mobile_number,
+        "issue_type": issue_type,
+        "attachment": attachment_url,
+        "description": description,
+        "sla": "24 hrs",
     }
     tickets.append(ticket)
     BACKLOG_FILE.write_text(json.dumps(tickets, indent=2), encoding="utf-8")
     print(f"\n[OPEN BACKLOG] Created {ticket_id}: {ticket}")
 
     return p.ToolResult(
-        data=f"Ticket {ticket_id} created in OPEN backlog under '{issue_category}'."
+        data=(
+            f"Ticket {ticket_id} created in OPEN backlog under '{issue_type}'. "
+            "Resolution time is 24 hrs."
+        )
     )
 
 
@@ -149,11 +152,12 @@ async def main() -> None:
             title="Front-door ticket creation",
             content=(
                 "When a client has an issue you cannot resolve directly, or asks to raise a support ticket: "
-                "1) Try brief troubleshooting if appropriate. "
-                "2) Collect their name, email, contact number, and map their issue to one of these exact "
-                f"dropdown categories: {', '.join(ISSUE_CATEGORIES)}. "
-                "3) Ask if they have a screenshot/image URL to attach (optional). "
-                "4) Call create_open_ticket and share the returned ticket ID with the client."
+                "1) Offer brief troubleshooting first (especially for Printer Issue, Training Required, or Query). "
+                "2) Collect their Company Name, Email Id, Mobile Number, and a clear Description of the issue. "
+                "3) Map their problem to one of these exact Issue Type dropdown options: "
+                f"{', '.join(ISSUE_CATEGORIES)}. "
+                "4) Ask if they have an attachment/screenshot URL (optional). "
+                "5) Call create_open_ticket and share the ticket ID, noting that resolution time is 24 hrs."
             ),
             tools=[create_open_ticket],
         )
