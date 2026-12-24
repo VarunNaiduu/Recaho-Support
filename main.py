@@ -19,6 +19,48 @@ ISSUE_CATEGORIES = [
     "Query",
 ]
 
+TROUBLESHOOTING_POLICIES = [
+    (
+        "Troubleshooting: Printer Issue",
+        "When a client reports a printing problem (KOT, bill, or receipt printer): "
+        "1) Ask them to check printer power, paper roll, and cable/Bluetooth/Wi-Fi connection. "
+        "2) Ask them to verify the correct printer is selected in Recaho POS/app settings and restart the app/printer. "
+        "3) If it still does not print, proceed to create_open_ticket with issue_type='Printer Issue'.",
+    ),
+    (
+        "Troubleshooting: Application Issue",
+        "When a client reports a crash, freeze, loading error, or QR/app bug: "
+        "1) Ask which screen or action is failing. "
+        "2) Suggest refreshing the page, clearing browser/app cache, or logging out and back in, and checking internet connectivity. "
+        "3) If the issue persists, proceed to create_open_ticket with issue_type='Application Issue'.",
+    ),
+    (
+        "Troubleshooting: Data Issue",
+        "When a client reports wrong numbers, missing items, or mismatched records/reports: "
+        "1) Ask which specific item, bill, date, or report is affected and ask them to refresh/sync once. "
+        "2) Do not guess or alter data; if the mismatch remains, proceed to create_open_ticket with issue_type='Data Issue' "
+        "including the affected record details in the description.",
+    ),
+    (
+        "Troubleshooting: Training Required",
+        "When a client asks how to use a Recaho feature or requests staff training: "
+        "1) Ask which feature or workflow they need help with (e.g., billing, menu, reports, QR ordering) and give brief guidance if it's a quick question. "
+        "2) If they want a guided walkthrough or team training session, proceed to create_open_ticket with issue_type='Training Required'.",
+    ),
+    (
+        "Troubleshooting: Setup Pending",
+        "When a client says onboarding, store setup, menu upload, QR, or tax/payment configuration is incomplete: "
+        "1) Ask which part of the setup is pending. "
+        "2) Collect their details and proceed to create_open_ticket with issue_type='Setup Pending' so the team can complete it within 24 hrs.",
+    ),
+    (
+        "Troubleshooting: Query",
+        "When a client has a general question about Recaho: "
+        "1) Answer clearly if it is a general question you can help with, or ask clarifying details. "
+        "2) If it needs account-specific confirmation or follow-up from Recaho's team, proceed to create_open_ticket with issue_type='Query'.",
+    ),
+]
+
 # Mock data — replace with your real Recaho DB / CRM / ticketing API calls
 MOCK_ACCOUNTS = {
     "alex@example.com": {"plan": "Pro", "status": "active", "open_tickets": 0},
@@ -161,6 +203,13 @@ async def main() -> None:
             ),
             tools=[create_open_ticket],
         )
+
+        for title, content in TROUBLESHOOTING_POLICIES:
+            await agent.create_policy(
+                title=title,
+                content=content,
+                tools=[create_open_ticket],
+            )
 
         print("\nSetup complete! Starting Parlant server on http://localhost:8800 (Ctrl+C to stop)...")
 
