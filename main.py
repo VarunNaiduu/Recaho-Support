@@ -189,9 +189,9 @@ async def main() -> None:
 
     async with p.Server(
         models={
-            "react": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
-            "review.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
-            "matching.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
+            "react": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
+            "review.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
+            "matching.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
             "*": "gemini",
         }
     ) as server:

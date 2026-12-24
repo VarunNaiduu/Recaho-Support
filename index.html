@@ -153,7 +153,7 @@
         sessionId = data.id;
         status.textContent = "Connected (Session: " + sessionId + ")";
         showIssuePicker();
-        pollTimer = setInterval(pollEvents, 1000);
+        pollTimer = setInterval(pollEvents, 350);
       } catch (err) {
         status.textContent = "Connection failed: " + err.message + " — make sure Parlant server is running and reachable.";
         addMsg("Could not reach Parlant backend at " + baseUrl(), "system");
@@ -168,6 +168,8 @@
         const events = await res.json();
         for (const ev of events) {
           if (ev.kind === "message" && ev.source === "ai_agent" && ev.data?.message) {
+            const typingEl = document.getElementById("typing-indicator");
+            if (typingEl) typingEl.remove();
             addMsg(ev.data.message, "agent", ev.id);
           }
         }
@@ -183,6 +185,16 @@
         ? (text ? `${text}\n[Attachment: ${imageObj.name}]` : `[Attachment: ${imageObj.name}]`)
         : text;
       addMsg(display, "user", null, imageObj ? imageObj.dataUrl : null);
+      const oldTyping = document.getElementById("typing-indicator");
+      if (oldTyping) oldTyping.remove();
+      const typing = document.createElement("div");
+      typing.id = "typing-indicator";
+      typing.className = "msg agent";
+      typing.style.opacity = "0.6";
+      typing.textContent = "Typing...";
+      const box = document.getElementById("messages");
+      box.appendChild(typing);
+      box.scrollTop = box.scrollHeight;
       await fetch(baseUrl() + "/sessions/" + sessionId + "/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
