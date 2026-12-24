@@ -19,47 +19,15 @@ ISSUE_CATEGORIES = [
     "Query",
 ]
 
-TROUBLESHOOTING_POLICIES = [
-    (
-        "Troubleshooting: Printer Issue",
-        "When a client reports a printing problem (KOT, bill, or receipt printer): "
-        "1) Ask them to check printer power, paper roll, and cable/Bluetooth/Wi-Fi connection. "
-        "2) Ask them to verify the correct printer is selected in Recaho POS/app settings and restart the app/printer. "
-        "3) If it still does not print, proceed to create_open_ticket with issue_type='Printer Issue'.",
-    ),
-    (
-        "Troubleshooting: Application Issue",
-        "When a client reports a crash, freeze, loading error, or QR/app bug: "
-        "1) Ask which screen or action is failing. "
-        "2) Suggest refreshing the page, clearing browser/app cache, or logging out and back in, and checking internet connectivity. "
-        "3) If the issue persists, proceed to create_open_ticket with issue_type='Application Issue'.",
-    ),
-    (
-        "Troubleshooting: Data Issue",
-        "When a client reports wrong numbers, missing items, or mismatched records/reports: "
-        "1) Ask which specific item, bill, date, or report is affected and ask them to refresh/sync once. "
-        "2) Do not guess or alter data; if the mismatch remains, proceed to create_open_ticket with issue_type='Data Issue' "
-        "including the affected record details in the description.",
-    ),
-    (
-        "Troubleshooting: Training Required",
-        "When a client asks how to use a Recaho feature or requests staff training: "
-        "1) Ask which feature or workflow they need help with (e.g., billing, menu, reports, QR ordering) and give brief guidance if it's a quick question. "
-        "2) If they want a guided walkthrough or team training session, proceed to create_open_ticket with issue_type='Training Required'.",
-    ),
-    (
-        "Troubleshooting: Setup Pending",
-        "When a client says onboarding, store setup, menu upload, QR, or tax/payment configuration is incomplete: "
-        "1) Ask which part of the setup is pending. "
-        "2) Collect their details and proceed to create_open_ticket with issue_type='Setup Pending' so the team can complete it within 24 hrs.",
-    ),
-    (
-        "Troubleshooting: Query",
-        "When a client has a general question about Recaho: "
-        "1) Answer clearly if it is a general question you can help with, or ask clarifying details. "
-        "2) If it needs account-specific confirmation or follow-up from Recaho's team, proceed to create_open_ticket with issue_type='Query'.",
-    ),
-]
+TROUBLESHOOTING_GUIDE = """
+Before creating a ticket, offer quick troubleshooting based on the matching Issue Type:
+- Printer Issue: Check power, paper roll, USB/Bluetooth/Wi-Fi, POS printer selection, and restart the app/printer.
+- Application Issue: Ask which screen/action is failing; suggest refresh, clearing cache, re-login, and checking internet.
+- Data Issue: Ask which item, bill, date, or report is affected and suggest refreshing/syncing; never guess data.
+- Training Required: Clarify the feature/workflow (billing, menu, reports, QR ordering), give brief guidance, or offer a walkthrough ticket.
+- Setup Pending: Ask which onboarding step is pending (store, menu, QR, tax/payment) and file a ticket so the team completes it within 24 hrs.
+- Query: Answer general Recaho questions directly, or file a ticket if account-specific follow-up is needed.
+""".strip()
 
 # Mock data — replace with your real Recaho DB / CRM / ticketing API calls
 MOCK_ACCOUNTS = {
@@ -191,25 +159,18 @@ async def main() -> None:
         )
 
         await agent.create_policy(
-            title="Front-door ticket creation",
+            title="Front-door troubleshooting and ticket creation",
             content=(
-                "When a client has an issue you cannot resolve directly, or asks to raise a support ticket: "
-                "1) Offer brief troubleshooting first (especially for Printer Issue, Training Required, or Query). "
-                "2) Collect their Company Name, Email Id, Mobile Number, and a clear Description of the issue. "
-                "3) Map their problem to one of these exact Issue Type dropdown options: "
-                f"{', '.join(ISSUE_CATEGORIES)}. "
-                "4) Ask if they have an attachment/screenshot URL (optional). "
-                "5) Call create_open_ticket and share the ticket ID, noting that resolution time is 24 hrs."
+                "When a client has an issue you cannot resolve directly, or asks to raise a support ticket:\n"
+                f"{TROUBLESHOOTING_GUIDE}\n\n"
+                "If troubleshooting does not resolve it (or they still want a ticket):\n"
+                "1) Collect their Company Name, Email Id, Mobile Number, and a clear Description.\n"
+                f"2) Map their problem to one exact Issue Type: {', '.join(ISSUE_CATEGORIES)}.\n"
+                "3) Ask if they have an attachment/screenshot URL (optional).\n"
+                "4) Call create_open_ticket and share the ticket ID, noting that resolution time is 24 hrs."
             ),
             tools=[create_open_ticket],
         )
-
-        for title, content in TROUBLESHOOTING_POLICIES:
-            await agent.create_policy(
-                title=title,
-                content=content,
-                tools=[create_open_ticket],
-            )
 
         print("\nSetup complete! Starting Parlant server on http://localhost:8800 (Ctrl+C to stop)...")
 
