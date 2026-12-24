@@ -19,10 +19,16 @@
     .msg.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
     .msg.agent { align-self: flex-start; background: #f3f4f6; color: #111827; border-bottom-left-radius: 4px; }
     .msg.system { align-self: center; background: #fef3c7; color: #92400e; font-size: 12px; }
+    .msg img.chat-img { display: block; max-width: 220px; max-height: 160px; border-radius: 8px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.25); }
     .issue-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .issue-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
     .issue-chip:hover { background: #eff6ff; border-color: #2563eb; color: #1d4ed8; }
-    .composer { display: flex; gap: 10px; padding: 14px 16px; border-top: 1px solid #e5e7eb; background: #fff; }
+    .preview-bar { display: none; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid #e5e7eb; background: #f9fafb; font-size: 12px; color: #374151; }
+    .preview-bar img { height: 42px; width: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #d1d5db; }
+    .preview-bar button { margin-left: auto; border: none; background: #e5e7eb; color: #374151; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+    .composer { display: flex; gap: 8px; padding: 14px 16px; border-top: 1px solid #e5e7eb; background: #fff; align-items: center; }
+    .attach-btn { padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .attach-btn:hover { background: #f3f4f6; }
     .composer input { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; }
     .composer button { padding: 10px 18px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
     .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -39,7 +45,14 @@
     </div>
     <div class="status" id="status">Not connected. Run <code>python main.py</code> or enter your public Parlant server URL and click <b>New Session</b>.</div>
     <div class="messages" id="messages"></div>
+    <div class="preview-bar" id="previewBar">
+      <img id="previewImg" alt="Attachment preview" />
+      <span id="previewName"></span>
+      <button type="button" onclick="clearAttachment()">Remove</button>
+    </div>
     <form class="composer" onsubmit="sendMessage(event)">
+      <input id="fileInput" type="file" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
+      <button class="attach-btn" type="button" title="Attach screenshot" onclick="document.getElementById('fileInput').click()">+ Image</button>
       <input id="input" type="text" placeholder="Describe your issue (e.g. My QR menu isn't loading)..." autocomplete="off" />
       <button id="sendBtn" type="submit">Send</button>
     </form>
@@ -60,13 +73,33 @@
 
     let sessionId = null;
     let pollTimer = null;
+    let pendingImage = null;
     const msgNodes = {};
 
     function baseUrl() {
       return document.getElementById("serverUrl").value.replace(/\/+$/, "");
     }
 
-    function addMsg(text, cls, id) {
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingImage = { name: file.name, dataUrl: reader.result };
+        document.getElementById("previewImg").src = reader.result;
+        document.getElementById("previewName").textContent = file.name;
+        document.getElementById("previewBar").style.display = "flex";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearAttachment() {
+      pendingImage = null;
+      document.getElementById("fileInput").value = "";
+      document.getElementById("previewBar").style.display = "none";
+    }
+
+    function addMsg(text, cls, id, imageDataUrl) {
       if (id && msgNodes[id]) {
         msgNodes[id].textContent = text;
         return;
@@ -74,6 +107,12 @@
       const div = document.createElement("div");
       div.className = "msg " + cls;
       div.textContent = text;
+      if (imageDataUrl) {
+        const img = document.createElement("img");
+        img.className = "chat-img";
+        img.src = imageDataUrl;
+        div.appendChild(img);
+      }
       if (id) msgNodes[id] = div;
       const box = document.getElementById("messages");
       box.appendChild(div);
@@ -135,15 +174,19 @@
       } catch (_) {}
     }
 
-    async function sendText(text) {
-      if (!text) return;
+    async function sendText(text, imageObj) {
+      if (!text && !imageObj) return;
       if (!sessionId) await startSession();
       if (!sessionId) return;
-      addMsg(text, "user");
+      const display = text || "Attached an image";
+      const payloadText = imageObj
+        ? (text ? `${text}\n[Attachment: ${imageObj.name}]` : `[Attachment: ${imageObj.name}]`)
+        : text;
+      addMsg(display, "user", null, imageObj ? imageObj.dataUrl : null);
       await fetch(baseUrl() + "/sessions/" + sessionId + "/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "message", source: "customer", message: text })
+        body: JSON.stringify({ kind: "message", source: "customer", message: payloadText })
       });
     }
 
@@ -151,9 +194,11 @@
       e.preventDefault();
       const input = document.getElementById("input");
       const text = input.value.trim();
-      if (!text) return;
+      const img = pendingImage;
+      if (!text && !img) return;
       input.value = "";
-      await sendText(text);
+      clearAttachment();
+      await sendText(text, img);
     }
 
     // Auto-start session when the page loads
