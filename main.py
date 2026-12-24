@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+import httpx
 import parlant.sdk as p
 
 load_dotenv()
@@ -52,6 +53,62 @@ async def lookup_recaho_account(customer_email: str) -> p.ToolResult:
     )
 
 
+SEND_EMAIL_MUTATION = """
+mutation sendEmailWithData($domain: String!, $from: String!, $to: String!, $subject: String, $content: String, $html: String, $text: String, $attachments: [EmailAttachmentInput!]) {
+  sendEmailWithData(
+    input: {domain: $domain, from: $from, to: $to, subject: $subject, content: $content, html: $html, text: $text, attachments: $attachments}
+  )
+}
+"""
+
+
+async def _submit_to_recaho_appsync(
+    company_name: str,
+    email_id: str,
+    mobile_number: str,
+    issue_type: str,
+    description: str,
+) -> str | None:
+    """Send ticket to Recaho's AppSync Backlog integration if configured. Returns error string or None on success."""
+    url = os.getenv("RECAHO_APPSYNC_URL", "").strip()
+    token = os.getenv("RECAHO_APPSYNC_TOKEN", "").strip()
+    to_addr = os.getenv("RECAHO_BACKLOG_TO", "").strip()
+    domain = os.getenv("RECAHO_DOMAIN", "sumantdemo.inmyarea.in").strip()
+
+    if not (url and token and to_addr):
+        return "not_configured"
+
+    subject = f"{company_name}-{mobile_number}-{issue_type}- AM (AI Support)"
+    payload = {
+        "operationName": "sendEmailWithData",
+        "variables": {
+            "domain": domain,
+            "from": email_id,
+            "to": to_addr,
+            "subject": subject,
+            "text": description,
+        },
+        "query": SEND_EMAIL_MUTATION,
+    }
+    headers = {
+        "content-type": "application/json",
+        "authorization": token,
+    }
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        resp = await client.post(url, json=payload, headers=headers)
+
+    if resp.status_code == 401:
+        return "AppSync token expired (Cognito JWT lasts 1 hour). Refresh RECAHO_APPSYNC_TOKEN in .env."
+    if not resp.is_success:
+        return f"AppSync HTTP {resp.status_code}: {resp.text}"
+
+    body = resp.json()
+    if body.get("errors"):
+        return f"AppSync GraphQL error: {body['errors']}"
+    return None
+
+
 @p.tool
 async def create_open_ticket(
     company_name: str,
@@ -70,7 +127,14 @@ async def create_open_ticket(
             )
         )
 
-    # TODO: Replace this local file write with a POST request to Recaho's backlog API
+    appsync_err = await _submit_to_recaho_appsync(
+        company_name=company_name,
+        email_id=email_id,
+        mobile_number=mobile_number,
+        issue_type=issue_type,
+        description=description,
+    )
+
     tickets = []
     if BACKLOG_FILE.exists():
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
@@ -86,10 +150,18 @@ async def create_open_ticket(
         "attachment": attachment_url,
         "description": description,
         "sla": "24 hrs",
+        "synced_to_backlog": appsync_err is None,
     }
     tickets.append(ticket)
     BACKLOG_FILE.write_text(json.dumps(tickets, indent=2), encoding="utf-8")
-    print(f"\n[OPEN BACKLOG] Created {ticket_id}: {ticket}")
+    print(f"\n[OPEN BACKLOG] Created {ticket_id} (synced={appsync_err is None}): {ticket}")
+
+    if appsync_err and appsync_err != "not_configured":
+        return p.ToolResult(
+            data=(
+                f"Saved locally as {ticket_id}, but live Backlog sync failed: {appsync_err}"
+            )
+        )
 
     return p.ToolResult(
         data=(
