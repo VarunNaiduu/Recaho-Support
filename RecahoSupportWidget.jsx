@@ -27,6 +27,7 @@ export default function RecahoSupportWidget({
   const [pendingImage, setPendingImage] = useState(null);
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
+  const imageCacheRef = useRef({});
 
   const base = serverUrl.replace(/\/+$/, "");
 
@@ -41,18 +42,23 @@ export default function RecahoSupportWidget({
         const res = await fetch(`${base}/sessions/${sessionId}/events`);
         if (!res.ok) return;
         const events = await res.json();
-        const agentMsgs = events
-          .filter((ev) => ev.kind === "message" && ev.source === "ai_agent" && ev.data?.message)
-          .map((ev) => ({ id: ev.id, role: "agent", text: ev.data.message }));
-
-        if (agentMsgs.length > 0) {
-          setTyping(false);
-          setMessages((prev) => {
-            const nonAgent = prev.filter((m) => m.role !== "agent-stream");
-            const userMsgs = nonAgent.filter((m) => m.role === "user");
-            // Keep chronological order by merging user + latest agent messages
-            return [...userMsgs, ...agentMsgs.map((m) => ({ ...m, role: "agent-stream" }))];
+        const ordered = events
+          .filter((ev) => ev.kind === "message" && ev.data?.message)
+          .map((ev) => {
+            const raw = ev.data.message;
+            const cleanText = raw.split("\n[Account Context:")[0];
+            return {
+              id: ev.id,
+              role: ev.source === "customer" ? "user" : "agent",
+              text: cleanText,
+              image: imageCacheRef.current[raw] || null,
+            };
           });
+
+        if (ordered.length > 0) {
+          const last = ordered[ordered.length - 1];
+          if (last.role === "agent") setTyping(false);
+          setMessages(ordered);
         }
       } catch (_) {}
     }, 350);
@@ -73,25 +79,34 @@ export default function RecahoSupportWidget({
 
   async function sendText(text, imgObj = null) {
     if (!text && !imgObj) return;
-    const sid = await ensureSession();
+    try {
+      const sid = await ensureSession();
+      const userContext = companyName
+        ? `\n[Account Context: Company=${companyName}, Email=${emailId}, Mobile=${mobileNumber}]`
+        : "";
+      const attachmentNote = imgObj ? `\n[Attachment: ${imgObj.name}]` : "";
+      const payload = `${text || "Attached an image"}${attachmentNote}${userContext}`;
+      if (imgObj?.dataUrl) imageCacheRef.current[payload] = imgObj.dataUrl;
 
-    const userContext = companyName
-      ? `\n[Account Context: Company=${companyName}, Email=${emailId}, Mobile=${mobileNumber}]`
-      : "";
-    const attachmentNote = imgObj ? `\n[Attachment: ${imgObj.name}]` : "";
-    const payload = `${text || "Attached an image"}${attachmentNote}${userContext}`;
+      setMessages((prev) => [
+        ...prev,
+        { id: `local-${Date.now()}`, role: "user", text: text || "Attached an image", image: imgObj?.dataUrl },
+      ]);
+      setTyping(true);
 
-    setMessages((prev) => [
-      ...prev,
-      { id: Date.now(), role: "user", text: text || "Attached an image", image: imgObj?.dataUrl },
-    ]);
-    setTyping(true);
-
-    await fetch(`${base}/sessions/${sid}/events`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "message", source: "customer", message: payload }),
-    });
+      const res = await fetch(`${base}/sessions/${sid}/events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "message", source: "customer", message: payload }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      setTyping(false);
+      setMessages((prev) => [
+        ...prev,
+        { id: `err-${Date.now()}`, role: "agent", text: `Could not reach support server (${err.message}).` },
+      ]);
+    }
   }
 
   function handleFile(e) {

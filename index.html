@@ -195,11 +195,18 @@
       const box = document.getElementById("messages");
       box.appendChild(typing);
       box.scrollTop = box.scrollHeight;
-      await fetch(baseUrl() + "/sessions/" + sessionId + "/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "message", source: "customer", message: payloadText })
-      });
+      try {
+        const res = await fetch(baseUrl() + "/sessions/" + sessionId + "/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "message", source: "customer", message: payloadText })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+      } catch (err) {
+        const t = document.getElementById("typing-indicator");
+        if (t) t.remove();
+        addMsg("Failed to send message: " + err.message, "system");
+      }
     }
 
     async function sendMessage(e) {
