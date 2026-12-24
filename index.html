@@ -47,17 +47,22 @@
     if (params.get("server")) document.getElementById("serverUrl").value = params.get("server");
 
     let sessionId = null;
-    let lastOffset = 0;
     let pollTimer = null;
+    const msgNodes = {};
 
     function baseUrl() {
       return document.getElementById("serverUrl").value.replace(/\/+$/, "");
     }
 
-    function addMsg(text, cls) {
+    function addMsg(text, cls, id) {
+      if (id && msgNodes[id]) {
+        msgNodes[id].textContent = text;
+        return;
+      }
       const div = document.createElement("div");
       div.className = "msg " + cls;
       div.textContent = text;
+      if (id) msgNodes[id] = div;
       const box = document.getElementById("messages");
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
@@ -66,7 +71,7 @@
     async function startSession() {
       if (pollTimer) clearInterval(pollTimer);
       document.getElementById("messages").innerHTML = "";
-      lastOffset = 0;
+      for (const k in msgNodes) delete msgNodes[k];
       const status = document.getElementById("status");
       status.textContent = "Connecting to " + baseUrl() + "...";
       try {
@@ -80,7 +85,7 @@
         sessionId = data.id;
         status.textContent = "Connected (Session: " + sessionId + ")";
         addMsg("Session started. Try: \"My QR menu isn't loading and I want to raise a ticket\"", "system");
-        pollTimer = setInterval(pollEvents, 1200);
+        pollTimer = setInterval(pollEvents, 1000);
       } catch (err) {
         status.textContent = "Connection failed: " + err.message + " — make sure Parlant server is running and reachable.";
         addMsg("Could not reach Parlant backend at " + baseUrl(), "system");
@@ -90,13 +95,12 @@
     async function pollEvents() {
       if (!sessionId) return;
       try {
-        const res = await fetch(baseUrl() + "/sessions/" + sessionId + "/events?min_offset=" + lastOffset);
+        const res = await fetch(baseUrl() + "/sessions/" + sessionId + "/events");
         if (!res.ok) return;
         const events = await res.json();
         for (const ev of events) {
-          lastOffset = Math.max(lastOffset, ev.offset + 1);
           if (ev.kind === "message" && ev.source === "ai_agent" && ev.data?.message) {
-            addMsg(ev.data.message, "agent");
+            addMsg(ev.data.message, "agent", ev.id);
           }
         }
       } catch (_) {}
