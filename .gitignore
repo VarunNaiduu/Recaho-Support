@@ -4,3 +4,4 @@ parlant-data/
 __pycache__/
 *.pyc
 .DS_Store
+open_backlog.json

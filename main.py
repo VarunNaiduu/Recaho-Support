@@ -1,10 +1,24 @@
 import asyncio
+import json
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 import parlant.sdk as p
 
 load_dotenv()
+
+BACKLOG_FILE = Path(__file__).parent / "open_backlog.json"
+
+# TODO: Replace with Recaho's exact pre-set dropdown issue categories
+ISSUE_CATEGORIES = [
+    "Account & Login",
+    "Billing & Subscription",
+    "Order / Menu / QR Issue",
+    "Bug / Technical Error",
+    "Feature Request",
+    "Other",
+]
 
 # Mock data — replace with your real Recaho DB / CRM / ticketing API calls
 MOCK_ACCOUNTS = {
@@ -30,6 +44,49 @@ async def lookup_recaho_account(customer_email: str) -> p.ToolResult:
 
 
 @p.tool
+async def create_open_ticket(
+    name: str,
+    email: str,
+    contact: str,
+    issue_category: str,
+    summary: str,
+    image_url: str = "",
+) -> p.ToolResult:
+    """Create a new ticket in Recaho's OPEN support backlog."""
+    if issue_category not in ISSUE_CATEGORIES:
+        return p.ToolResult(
+            data=(
+                f"Invalid issue_category '{issue_category}'. "
+                f"Must be one of: {', '.join(ISSUE_CATEGORIES)}."
+            )
+        )
+
+    # TODO: Replace this local file write with a POST request to Recaho's backlog API
+    tickets = []
+    if BACKLOG_FILE.exists():
+        tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
+
+    ticket_id = f"REC-{len(tickets) + 1001}"
+    ticket = {
+        "id": ticket_id,
+        "status": "OPEN",
+        "name": name,
+        "email": email,
+        "contact": contact,
+        "issue": issue_category,
+        "image": image_url,
+        "summary": summary,
+    }
+    tickets.append(ticket)
+    BACKLOG_FILE.write_text(json.dumps(tickets, indent=2), encoding="utf-8")
+    print(f"\n[OPEN BACKLOG] Created {ticket_id}: {ticket}")
+
+    return p.ToolResult(
+        data=f"Ticket {ticket_id} created in OPEN backlog under '{issue_category}'."
+    )
+
+
+@p.tool
 async def escalate_to_human(customer_email: str, summary: str) -> p.ToolResult:
     """Escalate a support conversation to Recaho's human support team."""
     # TODO: Integrate with Slack webhook, Zendesk, Freshdesk, or email
@@ -47,9 +104,9 @@ async def main() -> None:
 
     async with p.Server(
         models={
-            "react": p.ModelConfig(model="gemini:gemini-3.5-flash-lite"),
-            "review.*": p.ModelConfig(model="gemini:gemini-3.5-flash-lite"),
-            "matching.*": p.ModelConfig(model="gemini:gemini-3.5-flash-lite"),
+            "react": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
+            "review.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
+            "matching.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite"),
             "*": "gemini",
         }
     ) as server:
@@ -86,6 +143,19 @@ async def main() -> None:
             ),
             tools=[escalate_to_human],
             canned_responses=[escalation_reply],
+        )
+
+        await agent.create_policy(
+            title="Front-door ticket creation",
+            content=(
+                "When a client has an issue you cannot resolve directly, or asks to raise a support ticket: "
+                "1) Try brief troubleshooting if appropriate. "
+                "2) Collect their name, email, contact number, and map their issue to one of these exact "
+                f"dropdown categories: {', '.join(ISSUE_CATEGORIES)}. "
+                "3) Ask if they have a screenshot/image URL to attach (optional). "
+                "4) Call create_open_ticket and share the returned ticket ID with the client."
+            ),
+            tools=[create_open_ticket],
         )
 
         print("\nSetup complete! Starting Parlant server on http://localhost:8800 (Ctrl+C to stop)...")
