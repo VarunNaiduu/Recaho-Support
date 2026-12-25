@@ -18,26 +18,27 @@
   * `Query`
 * Implemented `create_open_ticket` collecting `company_name`, `email_id`, `mobile_number`, `issue_type`, `description`, and optional `attachment_url`, with the **24-hour resolution SLA**.
 * Wired `create_open_ticket` to Recaho's **AWS AppSync GraphQL** `sendEmailWithData` mutation (`ap-south-1`), sending tickets to the Backlog `OPEN` email address (`issue-CUSTOMERSUPPORT-...`) while keeping a local log in `open_backlog.json`.
-* Added `load_dotenv(override=True)` so `.env` token updates apply without restarting the server.
+* Added binary image attachment support: `POST /attachments` endpoint via Parlant's `configure_api` (validating base64 data URLs up to 5 MB and storing them in `uploads/`), and wired `create_open_ticket` / `_submit_to_recaho_appsync` to pass `attachments: [{ content, filename, type, disposition: "attachment" }]` (`EmailAttachmentInput!`) into `sendEmailWithData`.
+* Added `load_dotenv(ENV_FILE, override=True)` so `.env` token updates apply without restarting the server regardless of working directory.
 
 ### Frontend & Embeddable Widget
 * **`index.html` (GitHub Pages Test UI):**
   * Auto-starts a session on load and displays **6 clickable Issue Type chips**.
-  * Supports **`+ Image`** attachment with inline thumbnail preview.
+  * Supports **`+ Image`** attachment with inline thumbnail preview and uploads the binary image to `POST /attachments` before sending the message.
   * Polls `/sessions/{id}/events` every `350ms` with live streaming updates, `Typing...` indicator, and error handling.
 * **`RecahoSupportWidget.jsx` (Drop-in React Component for `mysnaptrade`):**
   * Floating **Recaho Support** button + chat drawer.
   * Accepts `serverUrl`, `companyName`, `emailId`, and `mobileNumber` props so logged-in `mysnaptrade` customers don't have to re-type their account info.
+  * Uploads attached screenshots to `POST /attachments` and forwards the returned `attachment_id` to the agent.
 
 ### Security & Verification
-* `.gitignore` excludes `.env`, `.venv/`, `parlant-data/`, and `open_backlog.json` from Git.
-* Verified `main.py` compiles cleanly, `create_open_ticket` validates dropdown categories, and `sendEmailWithData` returns `200 OK` against the demo AppSync endpoint.
+* `.gitignore` excludes `.env`, `.venv/`, `parlant-data/`, `open_backlog.json`, and `uploads/` from Git.
+* Verified `main.py` compiles cleanly, `POST /attachments` validates and stores images, `create_open_ticket` validates dropdown categories, and `sendEmailWithData` returns `200 OK` with binary PNG `attachments` against the demo AppSync endpoint.
 
 ---
 
 ## 2. Known Demo-Phase Limitations (Not Bugs)
 * **1-hour Cognito token:** `RECAHO_APPSYNC_TOKEN` expires hourly until wired to `mysnaptrade`'s live auth or a service account.
-* **Image binary upload:** UI shows the image preview and notes the filename on the ticket, while binary upload to AppSync's `attachments` field isn't wired yet.
 * **Speed:** Parlant + Gemini free tier averages ~3s (with occasional ~13s spikes on Gemini `503` retries) unless switched to **Option A** (lean 1-call FastAPI + Gemini).
 
 ---
@@ -46,12 +47,10 @@
 
 1. **Permanent Auth (Remove 1-hour token expiry):**
    * Pass the logged-in user's live Cognito JWT from `mysnaptrade` to the backend, **or** configure a Cognito service-account login / AWS SES sender so the backend never expires.
-2. **Wire Binary Image Attachments:**
-   * Update `RecahoSupportWidget.jsx` and `create_open_ticket` to pass the uploaded image into AppSync's `attachments: [EmailAttachmentInput!]` field.
-3. **Host Backend 24/7:**
+2. **Host Backend 24/7:**
    * Deploy `main.py` (`requirements.txt` + environment variables) to **AWS** (App Runner, ECS, or EC2 in `ap-south-1`) or **Render / Railway** on a permanent HTTPS URL (replacing the temporary Cloudflare tunnel).
-4. **Embed in `mysnaptrade`:**
+3. **Embed in `mysnaptrade`:**
    * Drop `RecahoSupportWidget.jsx` into the `mysnaptrade` React app with `serverUrl` pointing to your hosted backend.
-5. **Performance & Security Hygiene:**
+4. **Performance & Security Hygiene:**
    * *(Optional)* Switch `main.py` to **Option A** (single-call FastAPI + Gemini) for ~1-second responses.
    * Rotate the `GEMINI_API_KEY` in Google AI Studio before going live.

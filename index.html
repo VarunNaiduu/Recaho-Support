@@ -85,7 +85,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        pendingImage = { name: file.name, dataUrl: reader.result };
+        pendingImage = { name: file.name, type: file.type || "image/png", dataUrl: reader.result };
         document.getElementById("previewImg").src = reader.result;
         document.getElementById("previewName").textContent = file.name;
         document.getElementById("previewBar").style.display = "flex";
@@ -181,9 +181,6 @@
       if (!sessionId) await startSession();
       if (!sessionId) return;
       const display = text || "Attached an image";
-      const payloadText = imageObj
-        ? (text ? `${text}\n[Attachment: ${imageObj.name}]` : `[Attachment: ${imageObj.name}]`)
-        : text;
       addMsg(display, "user", null, imageObj ? imageObj.dataUrl : null);
       const oldTyping = document.getElementById("typing-indicator");
       if (oldTyping) oldTyping.remove();
@@ -196,6 +193,22 @@
       box.appendChild(typing);
       box.scrollTop = box.scrollHeight;
       try {
+        let attachmentNote = "";
+        if (imageObj?.dataUrl) {
+          const upRes = await fetch(baseUrl() + "/attachments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              filename: imageObj.name,
+              content_type: imageObj.type || "image/png",
+              data_url: imageObj.dataUrl,
+            }),
+          });
+          if (!upRes.ok) throw new Error("Attachment upload failed (HTTP " + upRes.status + ")");
+          const uploaded = await upRes.json();
+          attachmentNote = `\n[Attachment: ${uploaded.filename} | id=${uploaded.attachment_id}]`;
+        }
+        const payloadText = `${text || "Attached an image"}${attachmentNote}`;
         const res = await fetch(baseUrl() + "/sessions/" + sessionId + "/events", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

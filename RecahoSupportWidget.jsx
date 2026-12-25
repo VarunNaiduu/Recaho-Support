@@ -81,10 +81,24 @@ export default function RecahoSupportWidget({
     if (!text && !imgObj) return;
     try {
       const sid = await ensureSession();
+      let attachmentNote = "";
+      if (imgObj?.dataUrl) {
+        const upRes = await fetch(`${base}/attachments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: imgObj.name,
+            content_type: imgObj.type || "image/png",
+            data_url: imgObj.dataUrl,
+          }),
+        });
+        if (!upRes.ok) throw new Error(`Attachment upload failed (HTTP ${upRes.status})`);
+        const uploaded = await upRes.json();
+        attachmentNote = `\n[Attachment: ${uploaded.filename} | id=${uploaded.attachment_id}]`;
+      }
       const userContext = companyName
         ? `\n[Account Context: Company=${companyName}, Email=${emailId}, Mobile=${mobileNumber}]`
         : "";
-      const attachmentNote = imgObj ? `\n[Attachment: ${imgObj.name}]` : "";
       const payload = `${text || "Attached an image"}${attachmentNote}${userContext}`;
       if (imgObj?.dataUrl) imageCacheRef.current[payload] = imgObj.dataUrl;
 
@@ -113,7 +127,7 @@ export default function RecahoSupportWidget({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => setPendingImage({ name: file.name, dataUrl: reader.result });
+    reader.onload = () => setPendingImage({ name: file.name, type: file.type || "image/png", dataUrl: reader.result });
     reader.readAsDataURL(file);
   }
 

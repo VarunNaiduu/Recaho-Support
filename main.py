@@ -1,15 +1,25 @@
 import asyncio
+import base64
+import binascii
 import json
 import os
 from pathlib import Path
+import re
+import uuid
 
 from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
 import httpx
 import parlant.sdk as p
+from pydantic import BaseModel
 
-load_dotenv()
+ENV_FILE = Path(__file__).parent / ".env"
+load_dotenv(ENV_FILE)
 
 BACKLOG_FILE = Path(__file__).parent / "open_backlog.json"
+UPLOADS_DIR = Path(__file__).parent / "uploads"
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 ISSUE_CATEGORIES = [
     "Application Issue",
@@ -62,14 +72,90 @@ mutation sendEmailWithData($domain: String!, $from: String!, $to: String!, $subj
 """
 
 
+class AttachmentUploadRequest(BaseModel):
+    filename: str
+    content_type: str = "image/png"
+    data_url: str
+
+
+def _parse_data_url(data_url: str, fallback_type: str) -> tuple[str, str]:
+    """Extract MIME type and raw base64 payload from a data URL or base64 string."""
+    mime_type = fallback_type or "application/octet-stream"
+    raw_b64 = data_url.strip()
+    if raw_b64.startswith("data:"):
+        header, sep, body = raw_b64.partition(",")
+        if not sep:
+            raise ValueError("Invalid data URL")
+        meta = header[5:]
+        if ";" in meta:
+            mime_part = meta.split(";", 1)[0].strip()
+            if mime_part:
+                mime_type = mime_part
+        raw_b64 = body.strip()
+
+    try:
+        decoded = base64.b64decode(raw_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Invalid base64 attachment data") from exc
+
+    if not decoded:
+        raise ValueError("Attachment is empty")
+    if len(decoded) > MAX_ATTACHMENT_BYTES:
+        raise ValueError(f"Attachment exceeds {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB limit")
+
+    return mime_type, base64.b64encode(decoded).decode("ascii")
+
+
+def _load_attachment(attachment_id: str) -> dict[str, str] | None:
+    """Load a previously uploaded attachment record by ID."""
+    clean_id = attachment_id.strip()
+    if not clean_id or not _SAFE_ID_RE.match(clean_id):
+        return None
+    path = UPLOADS_DIR / f"{clean_id}.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+async def configure_api(app: FastAPI) -> None:
+    """Register binary attachment upload endpoint on Parlant's FastAPI server."""
+
+    @app.post("/attachments")
+    async def upload_attachment(body: AttachmentUploadRequest) -> dict[str, str]:
+        safe_name = Path(body.filename).name.strip() or "attachment.png"
+        try:
+            mime_type, clean_b64 = _parse_data_url(body.data_url, body.content_type)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        attachment_id = f"att_{uuid.uuid4().hex[:12]}"
+        record = {
+            "attachment_id": attachment_id,
+            "filename": safe_name,
+            "type": mime_type,
+            "content": clean_b64,
+        }
+        (UPLOADS_DIR / f"{attachment_id}.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        return {
+            "attachment_id": attachment_id,
+            "filename": safe_name,
+            "type": mime_type,
+        }
+
+
 async def _submit_to_recaho_appsync(
     company_name: str,
     email_id: str,
     mobile_number: str,
     issue_type: str,
     description: str,
+    attachment_id: str = "",
 ) -> str | None:
     """Send ticket to Recaho's AppSync Backlog integration if configured. Returns error string or None on success."""
+    load_dotenv(ENV_FILE, override=True)
     url = os.getenv("RECAHO_APPSYNC_URL", "").strip()
     token = os.getenv("RECAHO_APPSYNC_TOKEN", "").strip()
     to_addr = os.getenv("RECAHO_BACKLOG_TO", "").strip()
@@ -78,16 +164,28 @@ async def _submit_to_recaho_appsync(
     if not (url and token and to_addr):
         return "not_configured"
 
-    subject = f"{company_name}-{mobile_number}-{issue_type}- AM (AI Support)"
+    variables: dict[str, object] = {
+        "domain": domain,
+        "from": email_id,
+        "to": to_addr,
+        "subject": f"{company_name}-{mobile_number}-{issue_type}- AM (AI Support)",
+        "text": description,
+    }
+
+    attachment = _load_attachment(attachment_id) if attachment_id else None
+    if attachment:
+        variables["attachments"] = [
+            {
+                "content": attachment["content"],
+                "filename": attachment["filename"],
+                "type": attachment["type"],
+                "disposition": "attachment",
+            }
+        ]
+
     payload = {
         "operationName": "sendEmailWithData",
-        "variables": {
-            "domain": domain,
-            "from": email_id,
-            "to": to_addr,
-            "subject": subject,
-            "text": description,
-        },
+        "variables": variables,
         "query": SEND_EMAIL_MUTATION,
     }
     headers = {
@@ -117,6 +215,7 @@ async def create_open_ticket(
     issue_type: str,
     description: str,
     attachment_url: str = "",
+    attachment_id: str = "",
 ) -> p.ToolResult:
     """Create a new ticket in Recaho's OPEN support backlog."""
     if issue_type not in ISSUE_CATEGORIES:
@@ -133,8 +232,10 @@ async def create_open_ticket(
         mobile_number=mobile_number,
         issue_type=issue_type,
         description=description,
+        attachment_id=attachment_id,
     )
 
+    attachment = _load_attachment(attachment_id) if attachment_id else None
     tickets = []
     if BACKLOG_FILE.exists():
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
@@ -148,6 +249,8 @@ async def create_open_ticket(
         "mobile_number": mobile_number,
         "issue_type": issue_type,
         "attachment": attachment_url,
+        "attachment_id": attachment_id,
+        "attachment_filename": attachment["filename"] if attachment else "",
         "description": description,
         "sla": "24 hrs",
         "synced_to_backlog": appsync_err is None,
@@ -188,12 +291,13 @@ async def main() -> None:
         )
 
     async with p.Server(
+        configure_api=configure_api,
         models={
             "react": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
             "review.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
             "matching.*": p.ModelConfig(model="gemini:gemini-3.1-flash-lite", reasoning="minimal"),
             "*": "gemini",
-        }
+        },
     ) as server:
         agent = await server.create_agent(
             id="recaho-support",
@@ -238,7 +342,8 @@ async def main() -> None:
                 "If troubleshooting does not resolve it (or they still want a ticket):\n"
                 "1) Collect their Company Name, Email Id, Mobile Number, and a clear Description.\n"
                 f"2) Map their problem to one exact Issue Type: {', '.join(ISSUE_CATEGORIES)}.\n"
-                "3) Ask if they have an attachment/screenshot URL (optional).\n"
+                "3) If the customer already attached an image (shown as [Attachment: <filename> | id=<attachment_id>]), "
+                "pass that exact attachment_id to create_open_ticket. Otherwise ask if they have an attachment/screenshot URL (optional).\n"
                 "4) Call create_open_ticket and share the ticket ID, noting that resolution time is 24 hrs."
             ),
             tools=[create_open_ticket],
