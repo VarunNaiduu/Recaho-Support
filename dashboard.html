@@ -271,6 +271,49 @@
       document.querySelectorAll("a[href='/chat']").forEach((a) => a.href = `index.html${q}`);
     }
 
+    async function apiFetch(path, opts = {}) {
+      const key = sessionStorage.getItem("recaho_admin_key") || "";
+      const headers = { ...(opts.headers || {}), ...(key ? { "X-Admin-Key": key } : {}) };
+      let res = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+      if (res.status === 401) {
+        const entered = await askPasskey();
+        if (entered) {
+          const retryHeaders = { ...(opts.headers || {}), "X-Admin-Key": entered };
+          res = await fetch(`${API_BASE}${path}`, { ...opts, headers: retryHeaders });
+        }
+      }
+      return res;
+    }
+
+    let _passkeyPromise = null;
+    function askPasskey() {
+      if (_passkeyPromise) return _passkeyPromise;
+      _passkeyPromise = new Promise((resolve) => {
+        let ov = document.getElementById("passkeyOverlay");
+        if (!ov) {
+          ov = document.createElement("div");
+          ov.id = "passkeyOverlay";
+          ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:999;";
+          ov.innerHTML = `<form id="pkForm" style="background:#fff;padding:24px;border-radius:12px;width:320px;box-shadow:0 20px 50px rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:12px;font-family:sans-serif;"><h3 style="margin:0;font-size:16px;">Staff Passkey Required</h3><input id="pkInput" type="password" placeholder="Enter staff passkey" style="padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" required /><button type="submit" style="padding:9px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Unlock Dashboard</button></form>`;
+          document.body.appendChild(ov);
+        }
+        ov.style.display = "flex";
+        const form = ov.querySelector("#pkForm");
+        const input = ov.querySelector("#pkInput");
+        input.value = "";
+        input.focus();
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const val = input.value.trim();
+          sessionStorage.setItem("recaho_admin_key", val);
+          ov.style.display = "none";
+          _passkeyPromise = null;
+          resolve(val);
+        };
+      });
+      return _passkeyPromise;
+    }
+
     let allTickets = [];
     let selectedTicket = null;
 
@@ -319,7 +362,7 @@
 
     async function loadTickets() {
       try {
-        const res = await fetch(`${API_BASE}/tickets`);
+        const res = await apiFetch("/tickets");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();
         allTickets = raw.map(normTicket);
@@ -404,7 +447,7 @@
       if (t.attachmentId) {
         attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment</div><div class="v">Loading ${esc(t.attachmentFilename || t.attachmentId)}...</div></div>`;
         try {
-          const res = await fetch(`${API_BASE}/attachments/${encodeURIComponent(t.attachmentId)}`);
+          const res = await apiFetch(`/attachments/${encodeURIComponent(t.attachmentId)}`);
           if (res.ok) {
             const att = await res.json();
             const src = `data:${att.type || "image/png"};base64,${att.content}`;
@@ -425,7 +468,7 @@
     async function updateStatus(newStatus) {
       if (!selectedTicket) return;
       try {
-        const res = await fetch(`${API_BASE}/tickets/${encodeURIComponent(selectedTicket.id)}`, {
+        const res = await apiFetch(`/tickets/${encodeURIComponent(selectedTicket.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: newStatus }),

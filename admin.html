@@ -257,6 +257,49 @@
       document.querySelectorAll("a[href='/agent']").forEach((a) => a.href = `agent.html${q}`);
       document.querySelectorAll("a[href='/chat']").forEach((a) => a.href = `index.html${q}`);
     }
+
+    async function apiFetch(path, opts = {}) {
+      const key = sessionStorage.getItem("recaho_admin_key") || "";
+      const headers = { ...(opts.headers || {}), ...(key ? { "X-Admin-Key": key } : {}) };
+      let res = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+      if (res.status === 401) {
+        const entered = await askPasskey();
+        if (entered) {
+          const retryHeaders = { ...(opts.headers || {}), "X-Admin-Key": entered };
+          res = await fetch(`${API_BASE}${path}`, { ...opts, headers: retryHeaders });
+        }
+      }
+      return res;
+    }
+
+    let _passkeyPromise = null;
+    function askPasskey() {
+      if (_passkeyPromise) return _passkeyPromise;
+      _passkeyPromise = new Promise((resolve) => {
+        let ov = document.getElementById("passkeyOverlay");
+        if (!ov) {
+          ov = document.createElement("div");
+          ov.id = "passkeyOverlay";
+          ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:999;";
+          ov.innerHTML = `<form id="pkForm" style="background:#fff;padding:24px;border-radius:12px;width:320px;box-shadow:0 20px 50px rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:12px;font-family:sans-serif;"><h3 style="margin:0;font-size:16px;">Staff Passkey Required</h3><input id="pkInput" type="password" placeholder="Enter staff passkey" style="padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" required /><button type="submit" style="padding:9px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Unlock Dashboard</button></form>`;
+          document.body.appendChild(ov);
+        }
+        ov.style.display = "flex";
+        const form = ov.querySelector("#pkForm");
+        const input = ov.querySelector("#pkInput");
+        input.value = "";
+        input.focus();
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const val = input.value.trim();
+          sessionStorage.setItem("recaho_admin_key", val);
+          ov.style.display = "none";
+          _passkeyPromise = null;
+          resolve(val);
+        };
+      });
+      return _passkeyPromise;
+    }
     const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     let shifts = [];
     let agents = [];
@@ -278,7 +321,7 @@
     }
 
     async function loadSchedule(weekParam = selectedWeek) {
-      const res = await fetch(`${API_BASE}/schedule?week=${encodeURIComponent(weekParam)}`);
+      const res = await apiFetch(`/schedule?week=${encodeURIComponent(weekParam)}`);
       const data = await res.json();
       shifts = data.shifts || [];
       selectedWeek = data.week || weekParam;
@@ -383,6 +426,7 @@
       const rows = Array.from(document.querySelectorAll("#scheduleBody tr[data-idx]"));
       rows.forEach((tr) => {
         const idx = Number(tr.dataset.idx);
+        const prev = updated[idx] || {};
         updated[idx] = {
           day: tr.querySelector(".f-day").value,
           start_time: tr.querySelector(".f-start").value || "09:00",
@@ -390,6 +434,8 @@
           assignee_name: tr.querySelector(".f-name").value.trim(),
           assignee_email: tr.querySelector(".f-email").value.trim(),
           issue_types: tr.querySelector(".f-issues").value.split(/[|;]/).map((x) => x.trim()).filter(Boolean),
+          role: prev.role || "Support Executive",
+          auto_assign: prev.auto_assign !== false,
         };
       });
       return updated.filter((s) => s && s.assignee_name);
@@ -403,8 +449,8 @@
 
     async function loadAgentsAndQueue() {
       const [agRes, tkRes] = await Promise.all([
-        fetch(`${API_BASE}/team`),
-        fetch(`${API_BASE}/tickets`),
+        apiFetch("/team"),
+        apiFetch("/tickets"),
       ]);
       agents = await agRes.json();
       const tickets = await tkRes.json();
@@ -475,7 +521,7 @@
     }
 
     window.updateTicket = async (id, patch) => {
-      await fetch(`${API_BASE}/tickets/${encodeURIComponent(id)}`, {
+      await apiFetch(`/tickets/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
@@ -507,7 +553,7 @@
     });
 
     document.getElementById("setActiveWeekBtn").addEventListener("click", async () => {
-      await fetch(`${API_BASE}/schedule/active-week`, {
+      await apiFetch("/schedule/active-week", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ week: selectedWeek }),
@@ -518,7 +564,7 @@
 
     document.getElementById("saveScheduleBtn").addEventListener("click", async () => {
       shifts = collectScheduleRows();
-      const res = await fetch(`${API_BASE}/schedule`, {
+      const res = await apiFetch("/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shifts, week: selectedWeek, set_active: selectedWeek === activeWeek }),
@@ -529,7 +575,7 @@
     });
 
     document.getElementById("autoAssignBtn").addEventListener("click", async () => {
-      const res = await fetch(`${API_BASE}/tickets/auto-assign`, { method: "POST" });
+      const res = await apiFetch("/tickets/auto-assign", { method: "POST" });
       const data = await res.json();
       showMsg(`Auto-assigned ${data.assigned_count} ticket(s).`);
       await loadAgentsAndQueue();
@@ -543,7 +589,7 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const csv_text = await file.text();
-      const res = await fetch(`${API_BASE}/schedule/upload`, {
+      const res = await apiFetch("/schedule/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ csv_text, week: selectedWeek, set_active: true }),

@@ -12,7 +12,7 @@ import time
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 import httpx
 import parlant.sdk as p
@@ -106,6 +106,8 @@ class ScheduleShift(BaseModel):
     assignee_name: str
     assignee_email: str = ""
     issue_types: list[str] = []
+    role: str = "Support Executive"
+    auto_assign: bool = True
 
 
 class ScheduleUpdateRequest(BaseModel):
@@ -175,6 +177,16 @@ def _load_attachment(attachment_id: str) -> dict[str, str] | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _require_admin_key(request: Request) -> None:
+    load_dotenv(ENV_FILE, override=True)
+    expected = os.getenv("RECAHO_ADMIN_KEY", "").strip()
+    if not expected:
+        return
+    provided = request.headers.get("x-admin-key", "").strip()
+    if provided != expected:
+        raise HTTPException(status_code=401, detail="Staff passkey required")
+
+
 async def configure_api(app: FastAPI) -> None:
     """Register custom endpoints on Parlant's FastAPI server."""
 
@@ -228,14 +240,16 @@ async def configure_api(app: FastAPI) -> None:
         }
 
     @app.get("/attachments/{attachment_id}")
-    async def get_attachment(attachment_id: str) -> dict[str, str]:
+    async def get_attachment(attachment_id: str, request: Request) -> dict[str, str]:
+        _require_admin_key(request)
         record = _load_attachment(attachment_id)
         if record is None:
             raise HTTPException(status_code=404, detail="Attachment not found")
         return record
 
     @app.get("/tickets")
-    async def list_tickets() -> list[dict[str, object]]:
+    async def list_tickets(request: Request) -> list[dict[str, object]]:
+        _require_admin_key(request)
         if not BACKLOG_FILE.exists():
             return []
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
@@ -243,8 +257,9 @@ async def configure_api(app: FastAPI) -> None:
 
     @app.patch("/tickets/{ticket_id}")
     async def update_ticket(
-        ticket_id: str, body: TicketStatusUpdateRequest
+        ticket_id: str, body: TicketStatusUpdateRequest, request: Request
     ) -> dict[str, object]:
+        _require_admin_key(request)
         if not BACKLOG_FILE.exists():
             raise HTTPException(status_code=404, detail="Ticket not found")
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
@@ -269,7 +284,8 @@ async def configure_api(app: FastAPI) -> None:
         raise HTTPException(status_code=404, detail="Ticket not found")
 
     @app.post("/tickets/auto-assign")
-    async def auto_assign_unassigned() -> dict[str, object]:
+    async def auto_assign_unassigned(request: Request) -> dict[str, object]:
+        _require_admin_key(request)
         if not BACKLOG_FILE.exists():
             return {"assigned_count": 0, "tickets": []}
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8"))
@@ -295,7 +311,8 @@ async def configure_api(app: FastAPI) -> None:
         return {"assigned_count": assigned_count}
 
     @app.get("/schedule")
-    async def get_schedule(week: str = "") -> dict[str, object]:
+    async def get_schedule(request: Request, week: str = "") -> dict[str, object]:
+        _require_admin_key(request)
         store = _load_schedule_store()
         active_week = str(store.get("active_week") or "WEEK 1")
         selected_week = week.strip().upper() or active_week
@@ -316,7 +333,8 @@ async def configure_api(app: FastAPI) -> None:
         }
 
     @app.post("/schedule/active-week")
-    async def set_active_week(body: ActiveWeekRequest) -> dict[str, object]:
+    async def set_active_week(body: ActiveWeekRequest, request: Request) -> dict[str, object]:
+        _require_admin_key(request)
         store = _load_schedule_store()
         target = body.week.strip().upper() or "WEEK 1"
         weeks: dict[str, list[dict[str, object]]] = store.get("weeks") or {}
@@ -328,7 +346,8 @@ async def configure_api(app: FastAPI) -> None:
         return {"status": "ok", "active_week": target}
 
     @app.post("/schedule")
-    async def save_schedule(body: ScheduleUpdateRequest) -> dict[str, object]:
+    async def save_schedule(body: ScheduleUpdateRequest, request: Request) -> dict[str, object]:
+        _require_admin_key(request)
         cleaned: list[dict[str, object]] = []
         for s in body.shifts:
             name = s.assignee_name.strip()
@@ -342,6 +361,8 @@ async def configure_api(app: FastAPI) -> None:
                     "assignee_name": name,
                     "assignee_email": s.assignee_email.strip(),
                     "issue_types": [x.strip() for x in s.issue_types if x.strip()],
+                    "role": s.role.strip() or "Support Executive",
+                    "auto_assign": s.auto_assign,
                 }
             )
         target_week = body.week.strip().upper() or "WEEK 1"
@@ -349,7 +370,8 @@ async def configure_api(app: FastAPI) -> None:
         return {"status": "ok", "week": target_week, "count": len(cleaned), "shifts": cleaned}
 
     @app.post("/schedule/upload")
-    async def upload_schedule_csv(body: ScheduleCsvUploadRequest) -> dict[str, object]:
+    async def upload_schedule_csv(body: ScheduleCsvUploadRequest, request: Request) -> dict[str, object]:
+        _require_admin_key(request)
         try:
             shifts = _parse_schedule_csv(body.csv_text)
         except ValueError as exc:
@@ -359,7 +381,8 @@ async def configure_api(app: FastAPI) -> None:
         return {"status": "ok", "week": target_week, "count": len(shifts), "shifts": shifts}
 
     @app.get("/team")
-    async def list_support_team() -> list[dict[str, object]]:
+    async def list_support_team(request: Request) -> list[dict[str, object]]:
+        _require_admin_key(request)
         shifts = _load_schedule()
         tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8")) if BACKLOG_FILE.exists() else []
         now = datetime.now()
