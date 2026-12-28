@@ -380,6 +380,101 @@ async def configure_api(app: FastAPI) -> None:
         _save_schedule(shifts, week=target_week, set_active=body.set_active)
         return {"status": "ok", "week": target_week, "count": len(shifts), "shifts": shifts}
 
+    @app.get("/webhooks/backlog")
+    async def backlog_webhook_check() -> dict[str, str]:
+        return {"status": "ok", "webhook": "/webhooks/backlog"}
+
+    @app.post("/webhooks/backlog")
+    async def backlog_webhook(request: Request) -> dict[str, object]:
+        """Receive Nulab Backlog webhook events and sync issue status/creation into open_backlog.json."""
+        load_dotenv(ENV_FILE, override=True)
+        secret = os.getenv("RECAHO_BACKLOG_WEBHOOK_SECRET", "").strip()
+        if secret:
+            provided = (
+                request.query_params.get("secret", "").strip()
+                or request.headers.get("x-backlog-secret", "").strip()
+            )
+            if provided != secret:
+                raise HTTPException(status_code=401, detail="Invalid Backlog webhook secret")
+
+        payload = await request.json()
+        event_type = payload.get("type")
+        content = payload.get("content") or {}
+        if not isinstance(content, dict) or not content:
+            return {"status": "ignored", "reason": "empty_content"}
+
+        backlog_id = content.get("id")
+        summary = str(content.get("summary") or "").strip()
+        description = str(content.get("description") or "").strip()
+        status_name = str((content.get("status") or {}).get("name") or "").strip().lower()
+        status_map = {
+            "open": "OPEN",
+            "in progress": "IN_PROGRESS",
+            "resolved": "RESOLVED",
+            "closed": "RESOLVED",
+        }
+        mapped_status = status_map.get(status_name)
+
+        tickets = json.loads(BACKLOG_FILE.read_text(encoding="utf-8")) if BACKLOG_FILE.exists() else []
+        matched = None
+        for t in tickets:
+            if backlog_id and t.get("backlog_issue_id") == backlog_id:
+                matched = t
+                break
+            expected_subject = (
+                f"{t.get('company_name', '')}-{t.get('mobile_number', '')}-"
+                f"{t.get('issue_type', '')}- AM (AI Support)"
+            )
+            if summary and (summary == expected_subject or str(t.get("id", "")) in summary):
+                matched = t
+                break
+
+        if matched is not None:
+            if backlog_id:
+                matched["backlog_issue_id"] = backlog_id
+            if mapped_status:
+                matched["status"] = mapped_status
+            matched["synced_to_backlog"] = True
+            matched["last_backlog_event"] = event_type
+            BACKLOG_FILE.write_text(json.dumps(tickets, indent=2), encoding="utf-8")
+            return {"status": "updated", "ticket_id": matched.get("id"), "new_status": matched.get("status")}
+
+        if event_type == 1 and summary:
+            now = datetime.now()
+            parts = [p.strip() for p in summary.split("-")]
+            company = parts[0] if len(parts) >= 1 and parts[0] else "Backlog Import"
+            mobile = parts[1] if len(parts) >= 2 else ""
+            issue_type = parts[2] if len(parts) >= 3 and parts[2] in ISSUE_CATEGORIES else "Query"
+            manager_name, manager_email = _find_support_manager()
+            assigned_to, assigned_email, reason = _pick_assignee(issue_type, tickets, now=now)
+            ticket_id = f"REC-{len(tickets) + 1001}"
+            new_ticket = {
+                "id": ticket_id,
+                "status": mapped_status or "OPEN",
+                "created_under": manager_name,
+                "company_name": company,
+                "email_id": str((payload.get("createdUser") or {}).get("mailAddress") or ""),
+                "mobile_number": mobile,
+                "issue_type": issue_type,
+                "attachment": "",
+                "attachment_id": "",
+                "attachment_filename": "",
+                "description": description or summary,
+                "sla": "24 hrs",
+                "synced_to_backlog": True,
+                "backlog_issue_id": backlog_id,
+                "assigned_to": assigned_to or manager_name,
+                "assigned_email": assigned_email or manager_email,
+                "assigned_at": now.isoformat(timespec="seconds"),
+                "assignment_mode": "auto_schedule" if assigned_to else "manager_intake",
+                "assignment_reason": f"Backlog webhook -> {reason}" if assigned_to else f"Backlog webhook -> {manager_name}",
+            }
+            tickets.append(new_ticket)
+            BACKLOG_FILE.write_text(json.dumps(tickets, indent=2), encoding="utf-8")
+            return {"status": "created", "ticket_id": ticket_id, "assigned_to": new_ticket["assigned_to"]}
+
+        return {"status": "ignored", "reason": "no_matching_ticket"}
+
     @app.get("/team")
     async def list_support_team(request: Request) -> list[dict[str, object]]:
         _require_admin_key(request)
