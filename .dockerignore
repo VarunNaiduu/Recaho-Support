@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+parlant-data/
+uploads/
+open_backlog.json
+schedule.json
+.git/

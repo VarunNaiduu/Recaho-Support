@@ -19,6 +19,10 @@
 * Implemented `create_open_ticket` collecting `company_name`, `email_id`, `mobile_number`, `issue_type`, `description`, and optional `attachment_url`, with the **24-hour resolution SLA**.
 * Wired `create_open_ticket` to Recaho's **AWS AppSync GraphQL** `sendEmailWithData` mutation (`ap-south-1`), sending tickets to the Backlog `OPEN` email address (`issue-CUSTOMERSUPPORT-...`) while keeping a local log in `open_backlog.json`.
 * Added binary image attachment support: `POST /attachments` endpoint via Parlant's `configure_api` (validating base64 data URLs up to 5 MB and storing them in `uploads/`), and wired `create_open_ticket` / `_submit_to_recaho_appsync` to pass `attachments: [{ content, filename, type, disposition: "attachment" }]` (`EmailAttachmentInput!`) into `sendEmailWithData`.
+* Added permanent auth support (no 1-hour expiry):
+  * `POST /sessions/{session_id}/auth` accepts a live Cognito JWT from the logged-in user (forwarded by `RecahoSupportWidget.jsx` via `authToken` or `getAuthToken` props).
+  * Automatic Cognito service-account login & token refresh (`RECAHO_COGNITO_CLIENT_ID`, `RECAHO_COGNITO_USERNAME`, `RECAHO_COGNITO_PASSWORD`, `RECAHO_COGNITO_REGION`) with automatic `401` retry.
+* Added `GET /health` endpoint, configurable `PORT` (default `8800`), `Dockerfile`, and `.dockerignore` for 24/7 container hosting.
 * Added `load_dotenv(ENV_FILE, override=True)` so `.env` token updates apply without restarting the server regardless of working directory.
 
 ### Frontend & Embeddable Widget
@@ -28,7 +32,7 @@
   * Polls `/sessions/{id}/events` every `350ms` with live streaming updates, `Typing...` indicator, and error handling.
 * **`RecahoSupportWidget.jsx` (Drop-in React Component for `mysnaptrade`):**
   * Floating **Recaho Support** button + chat drawer.
-  * Accepts `serverUrl`, `companyName`, `emailId`, and `mobileNumber` props so logged-in `mysnaptrade` customers don't have to re-type their account info.
+  * Accepts `serverUrl`, `companyName`, `emailId`, `mobileNumber`, `authToken`, and `getAuthToken` props so logged-in `mysnaptrade` customers don't have to re-type their account info and their live Cognito JWT is forwarded automatically.
   * Uploads attached screenshots to `POST /attachments` and forwards the returned `attachment_id` to the agent.
 
 ### Security & Verification

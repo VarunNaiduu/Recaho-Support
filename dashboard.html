@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recaho Support Dashboard (Demo)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --open-bg: #fef3c7;
+      --open-fg: #92400e;
+      --prog-bg: #dbeafe;
+      --prog-fg: #1e40af;
+      --done-bg: #dcfce7;
+      --done-fg: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .dot.ok { background: #22c55e; }
+    .dot.err { background: #ef4444; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.primary:hover { background: var(--primary-hover); }
+    main { max-width: 1220px; margin: 24px auto; padding: 0 20px; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+
+    .toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .toolbar input, .toolbar select {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      background: #fff;
+    }
+    .toolbar input { flex: 1; min-width: 220px; }
+
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:hover td { background: #f8fafc; cursor: pointer; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.OPEN { background: var(--open-bg); color: var(--open-fg); }
+    .badge.IN_PROGRESS { background: var(--prog-bg); color: var(--prog-fg); }
+    .badge.RESOLVED { background: var(--done-bg); color: var(--done-fg); }
+    .badge.sync-yes { background: #ecfdf5; color: #047857; }
+    .badge.sync-no { background: #f1f5f9; color: #475569; }
+
+    .empty { padding: 40px; text-align: center; color: var(--muted); font-size: 14px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 620px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { margin: 0; font-size: 17px; }
+    .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
+    .detail-item .k { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .detail-item .v { margin-top: 2px; font-weight: 500; word-break: break-word; }
+    .desc-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      margin-bottom: 16px;
+    }
+    .attachment-box img {
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .status-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Recaho Support Dashboard</h1>
+      <div class="sub">Demo Ticket Queue &amp; Backlog Sync Monitor</div>
+    </div>
+    <div class="header-actions">
+      <span class="pill" id="healthPill"><span class="dot" id="healthDot"></span><span id="healthText">Checking server...</span></span>
+      <a class="btn" href="/admin" style="text-decoration:none;">Admin &amp; Schedule</a>
+      <a class="btn" href="/agent" style="text-decoration:none;">Agent View</a>
+      <a class="btn" id="chatLink" href="/chat" target="_blank" style="text-decoration:none;">Open Support Chat</a>
+      <button class="btn" id="refreshBtn">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="kpi"><div class="label">Total Tickets</div><div class="value" id="kpiTotal">0</div></div>
+      <div class="kpi"><div class="label">Open</div><div class="value" id="kpiOpen">0</div></div>
+      <div class="kpi"><div class="label">In Progress</div><div class="value" id="kpiProgress">0</div></div>
+      <div class="kpi"><div class="label">Resolved</div><div class="value" id="kpiResolved">0</div></div>
+      <div class="kpi"><div class="label">Synced to Backlog</div><div class="value" id="kpiSynced">0</div></div>
+    </section>
+
+    <section class="toolbar">
+      <input type="text" id="searchInput" placeholder="Search by ticket ID, company, email, phone, or description..." />
+      <select id="statusFilter">
+        <option value="">All Statuses</option>
+        <option value="OPEN">OPEN</option>
+        <option value="IN_PROGRESS">IN_PROGRESS</option>
+        <option value="RESOLVED">RESOLVED</option>
+      </select>
+      <select id="issueFilter">
+        <option value="">All Issue Types</option>
+        <option value="Application Issue">Application Issue</option>
+        <option value="Data Issue">Data Issue</option>
+        <option value="Printer Issue">Printer Issue</option>
+        <option value="Training Required">Training Required</option>
+        <option value="Setup Pending">Setup Pending</option>
+        <option value="Query">Query</option>
+      </select>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Status</th>
+            <th>Assigned To</th>
+            <th>Company</th>
+            <th>Contact</th>
+            <th>Issue Type</th>
+            <th>Description</th>
+            <th>SLA</th>
+            <th>Backlog Sync</th>
+          </tr>
+        </thead>
+        <tbody id="ticketsBody">
+          <tr><td colspan="9" class="empty">Loading tickets...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Ticket Details</h2>
+        <button class="close-btn" id="closeModalBtn">&times;</button>
+      </div>
+      <div class="detail-grid" id="modalMeta"></div>
+      <div class="detail-item"><div class="k">Description</div></div>
+      <div class="desc-box" id="modalDesc"></div>
+      <div class="attachment-box" id="modalAttachment"></div>
+      <div class="status-actions">
+        <span style="font-size:12px; color:#64748b; font-weight:600;">Update Status:</span>
+        <button class="btn" data-status="OPEN">OPEN</button>
+        <button class="btn" data-status="IN_PROGRESS">IN_PROGRESS</button>
+        <button class="btn primary" data-status="RESOLVED">RESOLVED</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const _params = new URLSearchParams(window.location.search);
+    const _isStaticHost = window.location.hostname.endsWith("github.io") || !window.location.protocol.startsWith("http");
+    if (_params.get("server")) localStorage.setItem("recaho_server_url", _params.get("server"));
+    const API_BASE = (_params.get("server") || (_isStaticHost ? (localStorage.getItem("recaho_server_url") || "http://localhost:8800") : window.location.origin)).replace(/\/+$/, "");
+
+    if (_isStaticHost) {
+      const q = _params.get("server") ? `?server=${encodeURIComponent(_params.get("server"))}` : "";
+      document.querySelectorAll("a[href='/admin']").forEach((a) => a.href = `admin.html${q}`);
+      document.querySelectorAll("a[href='/agent']").forEach((a) => a.href = `agent.html${q}`);
+      document.querySelectorAll("a[href='/chat']").forEach((a) => a.href = `index.html${q}`);
+    }
+
+    let allTickets = [];
+    let selectedTicket = null;
+
+    function normTicket(t) {
+      return {
+        id: t.id || "-",
+        status: t.status || "OPEN",
+        company: t.company_name || t.name || "-",
+        email: t.email_id || t.email || "-",
+        mobile: t.mobile_number || t.contact || "-",
+        issue: t.issue_type || t.issue || "-",
+        description: t.description || t.summary || "-",
+        sla: t.sla || "24 hrs",
+        assignedTo: t.assigned_to || "Unassigned",
+        synced: Boolean(t.synced_to_backlog),
+        attachmentId: t.attachment_id || "",
+        attachmentFilename: t.attachment_filename || "",
+        attachmentUrl: t.attachment || t.image || "",
+      };
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function checkHealth() {
+      const dot = document.getElementById("healthDot");
+      const text = document.getElementById("healthText");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        dot.className = "dot ok";
+        text.textContent = data.appsync_configured
+          ? "Server Online · AppSync Ready"
+          : "Server Online · Local Queue";
+      } catch (err) {
+        dot.className = "dot err";
+        text.textContent = "Server Offline";
+      }
+    }
+
+    async function loadTickets() {
+      try {
+        const res = await fetch(`${API_BASE}/tickets`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        allTickets = raw.map(normTicket);
+        renderKPIs();
+        renderTable();
+      } catch (err) {
+        document.getElementById("ticketsBody").innerHTML =
+          `<tr><td colspan="8" class="empty">Failed to load tickets from ${esc(API_BASE)}/tickets (${esc(err.message)})</td></tr>`;
+      }
+    }
+
+    function renderKPIs() {
+      document.getElementById("kpiTotal").textContent = allTickets.length;
+      document.getElementById("kpiOpen").textContent = allTickets.filter((t) => t.status === "OPEN").length;
+      document.getElementById("kpiProgress").textContent = allTickets.filter((t) => t.status === "IN_PROGRESS").length;
+      document.getElementById("kpiResolved").textContent = allTickets.filter((t) => t.status === "RESOLVED").length;
+      document.getElementById("kpiSynced").textContent = allTickets.filter((t) => t.synced).length;
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const st = document.getElementById("statusFilter").value;
+      const iss = document.getElementById("issueFilter").value;
+
+      const filtered = allTickets.filter((t) => {
+        if (st && t.status !== st) return false;
+        if (iss && t.issue !== iss) return false;
+        if (q) {
+          const hay = `${t.id} ${t.company} ${t.email} ${t.mobile} ${t.issue} ${t.description}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const body = document.getElementById("ticketsBody");
+      if (filtered.length === 0) {
+        body.innerHTML = `<tr><td colspan="9" class="empty">No matching tickets found.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = filtered
+        .map(
+          (t) => `
+          <tr data-id="${esc(t.id)}">
+            <td><strong>${esc(t.id)}</strong></td>
+            <td><span class="badge ${esc(t.status)}">${esc(t.status)}</span></td>
+            <td>${esc(t.assignedTo)}</td>
+            <td>${esc(t.company)}</td>
+            <td><div>${esc(t.email)}</div><div style="color:#64748b;font-size:12px;">${esc(t.mobile)}</div></td>
+            <td>${esc(t.issue)}</td>
+            <td style="max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(t.description)}</td>
+            <td>${esc(t.sla)}</td>
+            <td><span class="badge ${t.synced ? "sync-yes" : "sync-no"}">${t.synced ? "Synced" : "Local Only"}</span></td>
+          </tr>`
+        )
+        .join("");
+
+      body.querySelectorAll("tr[data-id]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const ticket = allTickets.find((x) => x.id === row.dataset.id);
+          if (ticket) openModal(ticket);
+        });
+      });
+    }
+
+    async function openModal(t) {
+      selectedTicket = t;
+      document.getElementById("modalTitle").textContent = `${t.id} — ${t.issue}`;
+      document.getElementById("modalMeta").innerHTML = `
+        <div class="detail-item"><div class="k">Status</div><div class="v"><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div></div>
+        <div class="detail-item"><div class="k">Assigned To</div><div class="v">${esc(t.assignedTo)}</div></div>
+        <div class="detail-item"><div class="k">SLA</div><div class="v">${esc(t.sla)}</div></div>
+        <div class="detail-item"><div class="k">Company</div><div class="v">${esc(t.company)}</div></div>
+        <div class="detail-item"><div class="k">Backlog Sync</div><div class="v">${t.synced ? "Synced to Backlog" : "Local Only"}</div></div>
+        <div class="detail-item"><div class="k">Email</div><div class="v">${esc(t.email)}</div></div>
+        <div class="detail-item"><div class="k">Mobile</div><div class="v">${esc(t.mobile)}</div></div>
+      `;
+      document.getElementById("modalDesc").textContent = t.description;
+
+      const attBox = document.getElementById("modalAttachment");
+      attBox.innerHTML = "";
+      if (t.attachmentId) {
+        attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment</div><div class="v">Loading ${esc(t.attachmentFilename || t.attachmentId)}...</div></div>`;
+        try {
+          const res = await fetch(`${API_BASE}/attachments/${encodeURIComponent(t.attachmentId)}`);
+          if (res.ok) {
+            const att = await res.json();
+            const src = `data:${att.type || "image/png"};base64,${att.content}`;
+            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment (${esc(att.filename)})</div></div><img src="${src}" alt="${esc(att.filename)}" />`;
+          } else {
+            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment</div><div class="v">Not found (${esc(t.attachmentId)})</div></div>`;
+          }
+        } catch {
+          attBox.innerHTML = "";
+        }
+      } else if (t.attachmentUrl) {
+        attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment URL</div><div class="v">${esc(t.attachmentUrl)}</div></div>`;
+      }
+
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    async function updateStatus(newStatus) {
+      if (!selectedTicket) return;
+      try {
+        const res = await fetch(`${API_BASE}/tickets/${encodeURIComponent(selectedTicket.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        selectedTicket.status = newStatus;
+        await loadTickets();
+        const updated = allTickets.find((x) => x.id === selectedTicket.id);
+        if (updated) openModal(updated);
+      } catch (err) {
+        alert(`Failed to update status: ${err.message}`);
+      }
+    }
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("modalBackdrop").classList.remove("open");
+    });
+    document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modalBackdrop") {
+        document.getElementById("modalBackdrop").classList.remove("open");
+      }
+    });
+    document.querySelectorAll(".status-actions button[data-status]").forEach((btn) => {
+      btn.addEventListener("click", () => updateStatus(btn.dataset.status));
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.getElementById("statusFilter").addEventListener("change", renderTable);
+    document.getElementById("issueFilter").addEventListener("change", renderTable);
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      checkHealth();
+      loadTickets();
+    });
+
+    checkHealth();
+    loadTickets();
+    setInterval(loadTickets, 5000);
+  </script>
+</body>
+</html>

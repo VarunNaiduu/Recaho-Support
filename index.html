@@ -41,6 +41,7 @@
       <div class="server-bar">
         <input id="serverUrl" type="text" value="http://localhost:8800" placeholder="Parlant Server URL" />
         <button onclick="startSession()">New Session</button>
+        <button type="button" style="background:#334155" onclick="window.open(window.location.hostname.endsWith('github.io') ? ('dashboard.html?server=' + encodeURIComponent(baseUrl())) : (baseUrl() + '/dashboard'), '_blank')">Dashboard</button>
       </div>
     </div>
     <div class="status" id="status">Not connected. Run <code>python main.py</code> or enter your public Parlant server URL and click <b>New Session</b>.</div>
@@ -69,7 +70,11 @@
     ];
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("server")) document.getElementById("serverUrl").value = params.get("server");
+    if (params.get("server")) {
+      document.getElementById("serverUrl").value = params.get("server");
+    } else if (window.location.protocol.startsWith("http") && !window.location.hostname.endsWith("github.io")) {
+      document.getElementById("serverUrl").value = window.location.origin;
+    }
 
     let sessionId = null;
     let pollTimer = null;

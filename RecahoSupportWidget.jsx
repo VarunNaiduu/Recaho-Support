@@ -18,6 +18,8 @@ export default function RecahoSupportWidget({
   companyName = "",
   emailId = "",
   mobileNumber = "",
+  authToken = "",
+  getAuthToken = null,
 }) {
   const [open, setOpen] = useState(false);
   const [sessionId, setSessionId] = useState(null);
@@ -65,6 +67,16 @@ export default function RecahoSupportWidget({
     return () => clearInterval(timer);
   }, [open, sessionId, base]);
 
+  async function syncAuthToken(sid) {
+    const token = typeof getAuthToken === "function" ? await getAuthToken() : authToken;
+    if (!token) return;
+    await fetch(`${base}/sessions/${sid}/auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+  }
+
   async function ensureSession() {
     if (sessionId) return sessionId;
     const res = await fetch(`${base}/sessions`, {
@@ -74,6 +86,7 @@ export default function RecahoSupportWidget({
     });
     const data = await res.json();
     setSessionId(data.id);
+    await syncAuthToken(data.id).catch(() => {});
     return data.id;
   }
 
@@ -81,6 +94,7 @@ export default function RecahoSupportWidget({
     if (!text && !imgObj) return;
     try {
       const sid = await ensureSession();
+      await syncAuthToken(sid).catch(() => {});
       let attachmentNote = "";
       if (imgObj?.dataUrl) {
         const upRes = await fetch(`${base}/attachments`, {

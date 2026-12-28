@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recaho Support — Support Person Dashboard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav a {
+      text-decoration: none;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: #1e293b;
+    }
+    .nav a.active { background: var(--primary); color: #fff; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+
+    .selector-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .selector-bar select {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 600;
+      background: #fff;
+      min-width: 220px;
+    }
+    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+    .pill.on { background: #dcfce7; color: #166534; }
+    .pill.off { background: #e2e8f0; color: #475569; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+
+    .shifts-strip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 13px;
+    }
+    .shift-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .shift-chip {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:hover td { background: #f8fafc; cursor: pointer; }
+    .empty { padding: 36px; text-align: center; color: var(--muted); font-size: 14px; }
+
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.OPEN { background: #fef3c7; color: #92400e; }
+    .badge.IN_PROGRESS { background: #dbeafe; color: #1e40af; }
+    .badge.RESOLVED { background: #dcfce7; color: #166534; }
+
+    .btn {
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 600px; width: 100%;
+      max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { margin: 0; font-size: 17px; }
+    .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
+    .detail-item .k { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .detail-item .v { margin-top: 2px; font-weight: 500; }
+    .desc-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; white-space: pre-wrap; margin-bottom: 14px; }
+    .attachment-box img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 8px; }
+    .status-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="pageTitle">Support Person Dashboard</h1>
+      <div class="sub">Personal Assigned Ticket Queue &amp; Weekly Shifts</div>
+    </div>
+    <nav class="nav">
+      <a href="/dashboard">All Tickets</a>
+      <a href="/admin">Admin &amp; Schedule</a>
+      <a href="/agent" class="active">Agent View</a>
+      <a href="/chat" target="_blank">Open Support Chat</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="selector-bar">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label for="agentSelect" style="font-size:13px;color:#64748b;font-weight:600;">Support Person:</label>
+        <select id="agentSelect"></select>
+        <span class="pill off" id="shiftPill">Off Shift</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="statusFilter" style="padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;font-size:13px;">
+          <option value="">All Statuses</option>
+          <option value="OPEN">OPEN</option>
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="RESOLVED">RESOLVED</option>
+        </select>
+        <button class="btn" id="refreshBtn">Refresh</button>
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">My Total Tickets</div><div class="value" id="kpiTotal">0</div></div>
+      <div class="kpi"><div class="label">Open</div><div class="value" id="kpiOpen">0</div></div>
+      <div class="kpi"><div class="label">In Progress</div><div class="value" id="kpiProgress">0</div></div>
+      <div class="kpi"><div class="label">Resolved</div><div class="value" id="kpiResolved">0</div></div>
+    </section>
+
+    <section class="shifts-strip">
+      <strong>My Weekly Shifts:</strong>
+      <div class="shift-chips" id="myShifts">Loading...</div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Status</th>
+            <th>Company</th>
+            <th>Contact</th>
+            <th>Issue Type</th>
+            <th>Description</th>
+            <th>SLA</th>
+          </tr>
+        </thead>
+        <tbody id="ticketsBody">
+          <tr><td colspan="7" class="empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Ticket Details</h2>
+        <button class="close-btn" id="closeModalBtn">&times;</button>
+      </div>
+      <div class="detail-grid" id="modalMeta"></div>
+      <div class="detail-item"><div class="k">Description</div></div>
+      <div class="desc-box" id="modalDesc"></div>
+      <div class="attachment-box" id="modalAttachment"></div>
+      <div class="status-actions">
+        <span style="font-size:12px;color:#64748b;font-weight:600;">Update Status:</span>
+        <button class="btn" data-status="OPEN">OPEN</button>
+        <button class="btn" data-status="IN_PROGRESS">IN_PROGRESS</button>
+        <button class="btn primary" data-status="RESOLVED">RESOLVED</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const _params = new URLSearchParams(window.location.search);
+    const _isStaticHost = window.location.hostname.endsWith("github.io") || !window.location.protocol.startsWith("http");
+    if (_params.get("server")) localStorage.setItem("recaho_server_url", _params.get("server"));
+    const API_BASE = (_params.get("server") || (_isStaticHost ? (localStorage.getItem("recaho_server_url") || "http://localhost:8800") : window.location.origin)).replace(/\/+$/, "");
+
+    if (_isStaticHost) {
+      const q = _params.get("server") ? `?server=${encodeURIComponent(_params.get("server"))}` : "";
+      document.querySelectorAll("a[href='/dashboard']").forEach((a) => a.href = `dashboard.html${q}`);
+      document.querySelectorAll("a[href='/admin']").forEach((a) => a.href = `admin.html${q}`);
+      document.querySelectorAll("a[href='/agent']").forEach((a) => a.href = `agent.html${q}`);
+      document.querySelectorAll("a[href='/chat']").forEach((a) => a.href = `index.html${q}`);
+    }
+    let currentAgent = new URLSearchParams(window.location.search).get("name") || "";
+    let agents = [];
+    let allTickets = [];
+    let scheduleShifts = [];
+    let selectedTicket = null;
+
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    async function loadAll() {
+      const [agRes, tkRes, scRes] = await Promise.all([
+        fetch(`${API_BASE}/team`),
+        fetch(`${API_BASE}/tickets`),
+        fetch(`${API_BASE}/schedule`),
+      ]);
+      agents = await agRes.json();
+      allTickets = await tkRes.json();
+      const scData = await scRes.json();
+      scheduleShifts = scData.shifts || [];
+
+      const select = document.getElementById("agentSelect");
+      if (!agents.length) {
+        select.innerHTML = `<option value="">No support people scheduled</option>`;
+        currentAgent = "";
+      } else {
+        if (!currentAgent || !agents.some((a) => a.name.toLowerCase() === currentAgent.toLowerCase())) {
+          currentAgent = agents[0].name;
+        } else {
+          currentAgent = agents.find((a) => a.name.toLowerCase() === currentAgent.toLowerCase()).name;
+        }
+        select.innerHTML = agents.map((a) => `<option value="${esc(a.name)}" ${a.name === currentAgent ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+      }
+      renderAgentView();
+    }
+
+    function renderAgentView() {
+      const agentObj = agents.find((a) => a.name === currentAgent);
+      document.getElementById("pageTitle").textContent = currentAgent ? `${currentAgent}'s Support Dashboard` : "Support Person Dashboard";
+      const pill = document.getElementById("shiftPill");
+      if (agentObj?.on_shift) {
+        pill.textContent = "On Shift Now";
+        pill.className = "pill on";
+      } else {
+        pill.textContent = "Off Shift";
+        pill.className = "pill off";
+      }
+
+      const myShifts = scheduleShifts.filter((s) => s.assignee_name === currentAgent);
+      const shiftsEl = document.getElementById("myShifts");
+      shiftsEl.innerHTML = myShifts.length
+        ? myShifts.map((s) => `<span class="shift-chip"><strong>${esc(s.day)}</strong> ${esc(s.start_time)}–${esc(s.end_time)}${s.issue_types?.length ? ` · ${esc(s.issue_types.join(", "))}` : ""}</span>`).join("")
+        : `<span style="color:#64748b;">No shifts assigned in weekly schedule.</span>`;
+
+      const mine = allTickets.filter((t) => (t.assigned_to || "") === currentAgent);
+      document.getElementById("kpiTotal").textContent = mine.length;
+      document.getElementById("kpiOpen").textContent = mine.filter((t) => t.status === "OPEN").length;
+      document.getElementById("kpiProgress").textContent = mine.filter((t) => t.status === "IN_PROGRESS").length;
+      document.getElementById("kpiResolved").textContent = mine.filter((t) => t.status === "RESOLVED").length;
+
+      const stFilter = document.getElementById("statusFilter").value;
+      const filtered = mine.filter((t) => !stFilter || t.status === stFilter);
+
+      const body = document.getElementById("ticketsBody");
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="7" class="empty">${currentAgent ? `No tickets assigned to ${esc(currentAgent)}.` : "Select or schedule a support person in Admin."}</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = filtered.map((t) => `
+        <tr data-id="${esc(t.id)}">
+          <td><strong>${esc(t.id)}</strong></td>
+          <td><span class="badge ${esc(t.status)}">${esc(t.status)}</span></td>
+          <td>${esc(t.company_name || t.name || "-")}</td>
+          <td><div>${esc(t.email_id || t.email || "-")}</div><div style="color:#64748b;font-size:12px;">${esc(t.mobile_number || t.contact || "-")}</div></td>
+          <td>${esc(t.issue_type || t.issue || "-")}</td>
+          <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.description || t.summary || "-")}</td>
+          <td>${esc(t.sla || "24 hrs")}</td>
+        </tr>
+      `).join("");
+
+      body.querySelectorAll("tr[data-id]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const ticket = mine.find((x) => x.id === row.dataset.id);
+          if (ticket) openModal(ticket);
+        });
+      });
+    }
+
+    async function openModal(t) {
+      selectedTicket = t;
+      document.getElementById("modalTitle").textContent = `${t.id} — ${t.issue_type || t.issue || "-"}`;
+      document.getElementById("modalMeta").innerHTML = `
+        <div class="detail-item"><div class="k">Status</div><div class="v"><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div></div>
+        <div class="detail-item"><div class="k">SLA</div><div class="v">${esc(t.sla || "24 hrs")}</div></div>
+        <div class="detail-item"><div class="k">Company</div><div class="v">${esc(t.company_name || t.name || "-")}</div></div>
+        <div class="detail-item"><div class="k">Assigned To</div><div class="v">${esc(t.assigned_to || "Unassigned")}</div></div>
+        <div class="detail-item"><div class="k">Email</div><div class="v">${esc(t.email_id || t.email || "-")}</div></div>
+        <div class="detail-item"><div class="k">Mobile</div><div class="v">${esc(t.mobile_number || t.contact || "-")}</div></div>
+      `;
+      document.getElementById("modalDesc").textContent = t.description || t.summary || "-";
+
+      const attBox = document.getElementById("modalAttachment");
+      attBox.innerHTML = "";
+      if (t.attachment_id) {
+        try {
+          const res = await fetch(`${API_BASE}/attachments/${encodeURIComponent(t.attachment_id)}`);
+          if (res.ok) {
+            const att = await res.json();
+            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment (${esc(att.filename)})</div></div><img src="data:${att.type || "image/png"};base64,${att.content}" />`;
+          }
+        } catch {}
+      }
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    async function updateStatus(newStatus) {
+      if (!selectedTicket) return;
+      await fetch(`${API_BASE}/tickets/${encodeURIComponent(selectedTicket.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      await loadAll();
+      const updated = allTickets.find((x) => x.id === selectedTicket.id);
+      if (updated) openModal(updated);
+    }
+
+    document.getElementById("agentSelect").addEventListener("change", (e) => {
+      currentAgent = e.target.value;
+      const url = new URL(window.location);
+      if (currentAgent) url.searchParams.set("name", currentAgent);
+      else url.searchParams.delete("name");
+      window.history.replaceState({}, "", url);
+      renderAgentView();
+    });
+
+    document.getElementById("statusFilter").addEventListener("change", renderAgentView);
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("modalBackdrop").classList.remove("open"));
+    document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modalBackdrop") document.getElementById("modalBackdrop").classList.remove("open");
+    });
+    document.querySelectorAll(".status-actions button[data-status]").forEach((btn) => {
+      btn.addEventListener("click", () => updateStatus(btn.dataset.status));
+    });
+
+    loadAll();
+    setInterval(loadAll, 5000);
+  </script>
+</body>
+</html>
