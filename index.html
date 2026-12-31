@@ -3,70 +3,468 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Recaho Support — Front-Door Agent Test Page</title>
+  <title>Recaho Support — Front-Door AI Agent</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #f4f6f9; color: #1f2937; display: flex; justify-content: center; padding: 24px 16px; }
-    .card { width: 100%; max-width: 720px; background: #fff; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; height: 85vh; }
-    .header { background: #111827; color: #fff; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-    .header h1 { margin: 0; font-size: 16px; font-weight: 600; }
-    .server-bar { display: flex; gap: 8px; align-items: center; }
-    .server-bar input { padding: 6px 10px; border-radius: 6px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 13px; width: 220px; }
-    .server-bar button { padding: 6px 12px; border-radius: 6px; border: none; background: #10b981; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
-    .status { font-size: 12px; padding: 6px 20px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
-    .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-    .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
-    .msg.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
-    .msg.agent { align-self: flex-start; background: #f3f4f6; color: #111827; border-bottom-left-radius: 4px; }
-    .msg.system { align-self: center; background: #fef3c7; color: #92400e; font-size: 12px; }
-    .msg img.chat-img { display: block; max-width: 220px; max-height: 160px; border-radius: 8px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.25); }
-    .issue-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-    .issue-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
-    .issue-chip:hover { background: #eff6ff; border-color: #2563eb; color: #1d4ed8; }
-    .preview-bar { display: none; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid #e5e7eb; background: #f9fafb; font-size: 12px; color: #374151; }
-    .preview-bar img { height: 42px; width: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #d1d5db; }
-    .preview-bar button { margin-left: auto; border: none; background: #e5e7eb; color: #374151; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
-    .composer { display: flex; gap: 8px; padding: 14px 16px; border-top: 1px solid #e5e7eb; background: #fff; align-items: center; }
-    .attach-btn { padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151; font-weight: 600; cursor: pointer; font-size: 14px; }
-    .attach-btn:hover { background: #f3f4f6; }
-    .composer input { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; }
-    .composer button { padding: 10px 18px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
-    .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+    :root {
+      --ink: #0f172a;
+      --ink-soft: #1e293b;
+      --muted: #64748b;
+      --border: #e5eaf1;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --emerald: #10b981;
+      --amber-bg: #fef3c7;
+      --amber-fg: #92400e;
+      --rose: #ef4444;
+      --shadow: 0 20px 55px -15px rgba(15, 23, 42, 0.16), 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 90%, rgba(16, 185, 129, 0.11), transparent 34%),
+        var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 780px;
+      height: min(88dvh, 780px);
+      background: var(--card);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #0b1120 0%, #1e1b4b 100%);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.45);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .sub {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+    }
+    .live-dot.ok {
+      background: #34d399;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+      animation: pulse 2.2s infinite;
+    }
+    .live-dot.err { background: #f87171; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.08); }
+    }
+
+    .server-bar {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .server-bar input {
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 12px;
+      width: 195px;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .server-bar input::placeholder { color: #94a3b8; }
+    .server-bar input:focus {
+      border-color: #818cf8;
+      background: rgba(255, 255, 255, 0.13);
+    }
+    .hdr-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .hdr-btn.new {
+      background: var(--emerald);
+      color: #fff;
+    }
+    .hdr-btn.new:hover { background: #059669; transform: translateY(-1px); }
+    .hdr-btn.ghost {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .hdr-btn.ghost:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+    .status {
+      font-size: 12px;
+      padding: 8px 20px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status code {
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background:
+        linear-gradient(180deg, rgba(248, 250, 252, 0.7) 0%, #ffffff 100%);
+      scroll-behavior: smooth;
+    }
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    .msg {
+      max-width: 82%;
+      padding: 11px 15px;
+      border-radius: 16px;
+      font-size: 13.75px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      animation: msgIn 0.18s ease-out;
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+      color: #fff;
+      border-bottom-right-radius: 5px;
+      box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.45);
+    }
+    .msg.agent {
+      align-self: flex-start;
+      background: #f1f5f9;
+      color: var(--ink);
+      border: 1px solid #e6ebf2;
+      border-bottom-left-radius: 5px;
+    }
+    .msg.system {
+      align-self: center;
+      background: var(--amber-bg);
+      color: var(--amber-fg);
+      border: 1px solid #fde68a;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      max-width: 92%;
+    }
+    .msg img.chat-img {
+      display: block;
+      max-width: 240px;
+      max-height: 180px;
+      border-radius: 10px;
+      margin-top: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 2px;
+    }
+    .typing-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #64748b;
+      animation: bounce 1.3s infinite ease-in-out both;
+    }
+    .typing-dots span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.45; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    .issue-chips {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+      max-width: 92%;
+      animation: msgIn 0.24s ease-out;
+    }
+    .issue-chip {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      transition: all 0.16s ease;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .issue-chip:hover {
+      background: var(--primary-soft);
+      border-color: #a5b4fc;
+      color: var(--primary);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.28);
+    }
+    .chip-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: background 0.16s;
+    }
+    .issue-chip:hover .chip-icon {
+      background: #e0e7ff;
+    }
+
+    .preview-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 18px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+    }
+    .preview-bar img {
+      height: 44px;
+      width: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .preview-bar span { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .preview-bar button {
+      margin-left: auto;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: #475569;
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .preview-bar button:hover { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+
+    .composer {
+      display: flex;
+      gap: 9px;
+      padding: 13px 16px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+      align-items: center;
+    }
+    .attach-btn {
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .attach-btn:hover { background: var(--primary-soft); color: var(--primary); border-color: #c7d2fe; }
+    .composer input[type="text"] {
+      flex: 1;
+      padding: 11px 15px;
+      border-radius: 12px;
+      border: 1px solid #d7dfea;
+      font-size: 13.75px;
+      color: var(--ink);
+      background: #f8fafc;
+      outline: none;
+      transition: all 0.15s;
+    }
+    .composer input[type="text"]:focus {
+      background: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+    #sendBtn {
+      padding: 11px 19px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+      color: #fff;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.55);
+      transition: all 0.15s;
+    }
+    #sendBtn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    #sendBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .footer-note {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+      padding: 0 16px 10px;
+      background: #fff;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 0; }
+      .card { height: 100dvh; border-radius: 0; border: none; }
+      .server-bar { width: 100%; }
+      .server-bar input { flex: 1; min-width: 0; }
+      .issue-chips { grid-template-columns: 1fr 1fr; max-width: 100%; }
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="header">
-      <h1>Recaho Support — Front-Door Agent</h1>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Recaho Support</h1>
+          <div class="sub"><span class="live-dot" id="liveDot"></span>AI Front-Door Assistant · 24h SLA</div>
+        </div>
+      </div>
       <div class="server-bar">
-        <input id="serverUrl" type="text" value="http://localhost:8800" placeholder="Parlant Server URL" />
-        <button onclick="startSession()">New Session</button>
-        <button type="button" style="background:#334155" onclick="window.open(window.location.hostname.endsWith('github.io') ? ('dashboard.html?server=' + encodeURIComponent(baseUrl())) : (baseUrl() + '/dashboard'), '_blank')">Dashboard</button>
+        <input id="serverUrl" type="text" value="http://localhost:8800" placeholder="Server URL" aria-label="Server URL" />
+        <button class="hdr-btn new" type="button" onclick="startSession()">+ New Chat</button>
+        <button class="hdr-btn ghost" type="button" onclick="window.open(window.location.hostname.endsWith('github.io') ? ('dashboard.html?server=' + encodeURIComponent(baseUrl())) : (baseUrl() + '/dashboard'), '_blank')">Dashboard &#8599;</button>
       </div>
     </div>
-    <div class="status" id="status">Not connected. Run <code>python main.py</code> or enter your public Parlant server URL and click <b>New Session</b>.</div>
+
+    <div class="status" id="status">Not connected. Run <code>python main.py</code> or enter your server URL and click <b>New Chat</b>.</div>
+
     <div class="messages" id="messages"></div>
+
     <div class="preview-bar" id="previewBar">
       <img id="previewImg" alt="Attachment preview" />
       <span id="previewName"></span>
       <button type="button" onclick="clearAttachment()">Remove</button>
     </div>
+
     <form class="composer" onsubmit="sendMessage(event)">
       <input id="fileInput" type="file" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
-      <button class="attach-btn" type="button" title="Attach screenshot" onclick="document.getElementById('fileInput').click()">+ Image</button>
+      <button class="attach-btn" type="button" title="Attach screenshot (PNG, JPEG, GIF, WEBP up to 5 MB)" onclick="document.getElementById('fileInput').click()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        Image
+      </button>
       <input id="input" type="text" placeholder="Describe your issue (e.g. My QR menu isn't loading)..." autocomplete="off" />
-      <button id="sendBtn" type="submit">Send</button>
+      <button id="sendBtn" type="submit">
+        Send
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
     </form>
+    <div class="footer-note">Powered by Recaho Support AI · Screenshots supported (PNG, JPEG, GIF, WEBP · max 5 MB)</div>
   </div>
 
   <script>
     const ISSUE_TYPES = [
-      "Application Issue",
-      "Data Issue",
-      "Printer Issue",
-      "Training Required",
-      "Setup Pending",
-      "Query"
+      { label: "Application Issue", icon: "&#9881;&#65039;" },
+      { label: "Data Issue", icon: "&#128202;" },
+      { label: "Printer Issue", icon: "&#128424;&#65039;" },
+      { label: "Training Required", icon: "&#127891;" },
+      { label: "Setup Pending", icon: "&#128640;" },
+      { label: "Query", icon: "&#128172;" }
     ];
 
     const params = new URLSearchParams(window.location.search);
@@ -88,6 +486,11 @@
 
     function baseUrl() {
       return document.getElementById("serverUrl").value.replace(/\/+$/, "");
+    }
+
+    function setLiveDot(state) {
+      const dot = document.getElementById("liveDot");
+      if (dot) dot.className = "live-dot" + (state ? " " + state : "");
     }
 
     function handleFileSelect(e) {
@@ -132,6 +535,7 @@
         const img = document.createElement("img");
         img.className = "chat-img";
         img.src = imageDataUrl;
+        img.alt = "Attached screenshot";
         div.appendChild(img);
       }
       if (id) msgNodes[id] = div;
@@ -141,15 +545,21 @@
     }
 
     function showIssuePicker() {
-      addMsg("Hi! Please select the issue you need help with, or type your question below:", "agent");
+      addMsg("Hi there! Choose an issue category below or describe what you need help with:", "agent");
       const wrap = document.createElement("div");
       wrap.className = "issue-chips";
       for (const issue of ISSUE_TYPES) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "issue-chip";
-        btn.textContent = issue;
-        btn.onclick = () => sendText("I need help with: " + issue);
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "chip-icon";
+        iconSpan.innerHTML = issue.icon;
+        const textSpan = document.createElement("span");
+        textSpan.textContent = issue.label;
+        btn.appendChild(iconSpan);
+        btn.appendChild(textSpan);
+        btn.onclick = () => sendText("I need help with: " + issue.label);
         wrap.appendChild(btn);
       }
       const box = document.getElementById("messages");
@@ -165,6 +575,7 @@
       for (const k in msgNodes) delete msgNodes[k];
       const status = document.getElementById("status");
       status.textContent = "Connecting to " + baseUrl() + "...";
+      setLiveDot("");
       try {
         const res = await fetch(baseUrl() + "/sessions", {
           method: "POST",
@@ -174,12 +585,14 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         sessionId = data.id;
-        status.textContent = "Connected (Session: " + sessionId + ")";
+        setLiveDot("ok");
+        status.textContent = "Connected · Session " + sessionId;
         showIssuePicker();
         pollTimer = setInterval(pollEvents, 350);
       } catch (err) {
-        status.textContent = "Connection failed: " + err.message + " — make sure Parlant server is running and reachable.";
-        addMsg("Could not reach Parlant backend at " + baseUrl(), "system");
+        setLiveDot("err");
+        status.textContent = "Connection failed: " + err.message + " — make sure the server is running.";
+        addMsg("Could not reach Recaho Support backend at " + baseUrl(), "system");
       }
     }
 
@@ -218,8 +631,8 @@
       const typing = document.createElement("div");
       typing.id = "typing-indicator";
       typing.className = "msg agent";
-      typing.style.opacity = "0.6";
-      typing.textContent = "Typing...";
+      typing.setAttribute("aria-label", "Agent is typing");
+      typing.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
       const box = document.getElementById("messages");
       box.appendChild(typing);
       box.scrollTop = box.scrollHeight;
@@ -265,7 +678,6 @@
       await sendText(text, img);
     }
 
-    // Auto-start session when the page loads
     window.addEventListener("DOMContentLoaded", startSession);
   </script>
 </body>

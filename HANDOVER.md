@@ -122,8 +122,15 @@ The following fixes were applied locally on top of `main` (`d2775d3`):
 * **Conda environment:** `recaho-support` (`C:\Users\prakh\.conda\envs\recaho-support`, Python `3.12.16` via `conda-forge`).
   * *Why Python 3.12:* Python 3.14 on Windows failed to build `immutables` (pulled in by `contextvars`) because no prebuilt wheel exists and MSVC C++ Build Tools are not installed.
 * **Dependencies installed:** `parlant-4.0.9`, `python-dotenv-1.2.5`, `fastapi-0.170.2`, `httpx-0.29.0`, `pydantic-2.14.4` (verified with `pip check` → `No broken requirements found.`).
-* **Local `.env` created** (gitignored) from `.env.example`: cleared AppSync/Cognito/admin-key placeholders and set `RECAHO_ALLOW_INSECURE_DEV=true` for local testing.
-* **Startup blocker:** Running `main.py` reached Parlant startup (`4.0.9`) and failed only on embedding creation because `GEMINI_API_KEY` is still a placeholder (`400 API_KEY_INVALID`). Paste a valid key from Google AI Studio into `.env` to launch.
+* **Local `.env` created** (gitignored) from `.env.example`: cleared AppSync/Cognito/admin-key placeholders, set `RECAHO_ALLOW_INSECURE_DEV=true` for local testing, and added `GEMINI_API_KEY` locally *(remember to rotate before going live)*.
+* **Server verified live on `QA`:** Started `main.py` on Python 3.12 (`Parlant 4.0.9`); all endpoints (`/health`, `/chat`, `/dashboard`, `/admin`, `/agent`) returned `200 OK`.
+
+### UX/UI Redesign Applied (`QA` Branch)
+* **Unified Recaho Support Console Theme:** Deep ink-to-indigo sticky header with SVG brand mark, consistent segmented pill navigation (`All Tickets`, `Admin & Schedule`, `Agent View`, `Support Chat ↗`), soft cool canvas, indigo brand accent (`#4f46e5`), tabular KPI numbers, and crisp hover/modal transitions.
+* **`index.html` (`/chat`):** Radial soft-gradient backdrop, live pulsing connection dot, 2×3 icon cards for the 6 issue types, gradient user bubbles, animated 3-dot typing indicator, sleek attachment preview tray, and full mobile layout (`100dvh`).
+* **`dashboard.html` (`/dashboard`):** Color-accented KPI cards, inline search icon toolbar, monospace ticket ID pills, dot-accented status badges, agent initials avatars, issue tags, and blurred-backdrop detail modal.
+* **`admin.html` (`/admin`):** Segmented **Week Grid / Edit Shifts** toggle, highlighted **Today** column with shift pills, gradient **On Shift Now** bar, team cards with avatars, mini stat tiles, animated completion bars, and polished queue selectors.
+* **`agent.html` (`/agent`):** Dynamic agent initials avatar in selector bar, pulsing `On Shift Now` pill, accented KPI cards, indigo-tinted weekly shift chips, upgraded queue table, and matching detail modal.
 
 ### Checks Executed & Passed
 * `python -m py_compile main.py` — passed with no syntax errors.
@@ -131,14 +138,22 @@ The following fixes were applied locally on top of `main` (`d2775d3`):
 * Security unit checks — verified PNG/JPEG accepted, `svg+xml`/`text/html`/spoofed PNG rejected, filename traversal stripped, email masking works, and hardcoded manager fallback removed.
 * Backend unit checks — verified IST timezone-aware `_now()`, non-colliding `_next_ticket_id()`, `_normalize_time()` padding/bounds, flat CSV time padding & `role`/`auto_assign` preservation, hyphenated Backlog summary parsing, word-boundary ID matching, and atomic JSON writes.
 * Frontend syntax checks — `node --check` passed on all `<script>` blocks in `index.html`, `admin.html`, `dashboard.html`, and `agent.html`.
+* UI safety checks — verified `colspan="9"`, XSS-safe `createElement("img")`, `seenAgentMsgIds`, and `agentHref` are preserved.
 * Issue #5 checks — verified `MOCK_ACCOUNTS` removed, invalid emails rejected, `escalate_to_human` persists escalation ticket `REC-1001` with masked log, and `lookup_recaho_account` reports live local ticket counts.
+* Live HTTP checks — `/health`, `/chat`, `/dashboard`, `/admin`, and `/agent` all returned `200 OK` on `http://localhost:8800`.
 
-### Run & Test Locally (After Adding `GEMINI_API_KEY` to `.env`)
+### Local URLs (`QA` Branch Running)
+* **Customer Chat UI:** `http://localhost:8800/chat`
+* **All Tickets Dashboard:** `http://localhost:8800/dashboard`
+* **Admin & Weekly Schedule:** `http://localhost:8800/admin`
+* **Agent Personal View:** `http://localhost:8800/agent`
+* **Health Check:** `http://localhost:8800/health`
+
+### Run & Test Locally
 ```powershell
-cd "C:\Users\prakh\OneDrive\Desktop\recaho support\Recaho-Support"
+cd "C:\Users\prakh\OneDrive\Desktop\recaho support\Recaho-Support-QA"
 C:\Users\prakh\.conda\envs\recaho-support\python.exe main.py
 ```
-Then open `http://localhost:8800/chat`, `/dashboard`, `/admin`, `/agent`, and `/health`.
 
 To test Docker (with Docker Desktop running):
 ```powershell
@@ -146,5 +161,6 @@ docker build -t recaho-support .
 docker run --rm -p 8800:8800 --env-file .env recaho-support
 ```
 
-### Modified Files (Uncommitted on `main` @ `d2775d3`)
-`.env.example`, `Dockerfile`, `HANDOVER.md`, `README.md`, `RecahoSupportWidget.jsx`, `admin.html`, `agent.html`, `dashboard.html`, `index.html`, `main.py`, `requirements.txt`.
+### Branch Isolation
+* **Isolated `QA` clone:** `C:\Users\prakh\OneDrive\Desktop\recaho support\Recaho-Support-QA` (`--single-branch QA`, tracks `origin/QA` only).
+* **Main repo folder:** `C:\Users\prakh\OneDrive\Desktop\recaho support\Recaho-Support` (stays clean on `main` @ `d2775d3`; `origin/main` and its GitHub Pages site are untouched).

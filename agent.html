@@ -6,167 +6,299 @@
   <title>Recaho Support — Support Person Dashboard</title>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #f3f5f9;
       --card: #ffffff;
-      --border: #e2e8f0;
+      --border: #e5eaf1;
       --text: #0f172a;
       --muted: #64748b;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 12px 28px -12px rgba(15, 23, 42, 0.14);
     }
+
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
     header {
-      background: #0f172a;
+      background: linear-gradient(135deg, #0b1120 0%, #1e1b4b 100%);
       color: #fff;
       padding: 14px 28px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
     }
-    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-    header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
-    .nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      display: grid; place-items: center;
+      box-shadow: 0 6px 14px rgba(79, 70, 229, 0.45);
+      flex-shrink: 0;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    header .sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+    .nav {
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
     .nav a {
       text-decoration: none;
       color: #cbd5e1;
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 12.5px;
+      font-weight: 600;
       padding: 7px 12px;
       border-radius: 8px;
-      background: #1e293b;
+      transition: all 0.15s;
     }
-    .nav a.active { background: var(--primary); color: #fff; }
-    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+    .nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+    .nav a.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    main { max-width: 1240px; margin: 24px auto; padding: 0 22px 36px; display: flex; flex-direction: column; gap: 18px; }
 
     .selector-bar {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 18px;
+      border-radius: 14px;
+      padding: 15px 20px;
+      box-shadow: var(--shadow-sm);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
+    }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #fff; font-size: 13px; font-weight: 700;
+      display: grid; place-items: center; flex-shrink: 0;
     }
     .selector-bar select {
       padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 14px;
+      border-radius: 9px;
+      border: 1px solid #d7dfea;
+      font-size: 13.5px;
       font-weight: 600;
-      background: #fff;
-      min-width: 220px;
+      background: #f8fafc;
+      color: var(--text);
+      outline: none;
     }
-    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+    #agentSelect { min-width: 220px; }
+    .selector-bar select:focus {
+      background: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.13);
+    }
+
+    .pill {
+      font-size: 11.5px; padding: 5px 11px; border-radius: 999px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
     .pill.on { background: #dcfce7; color: #166534; }
-    .pill.off { background: #e2e8f0; color: #475569; }
+    .pill.on::before { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25); }
+    .pill.off { background: #f1f5f9; color: #475569; }
+    .pill.off::before { background: #94a3b8; }
 
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 14px;
     }
     .kpi {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.15s;
     }
-    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 500; }
-    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: var(--accent, #6366f1);
+    }
+    .kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .value { font-size: 30px; font-weight: 800; margin-top: 8px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
     .shifts-strip {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 18px;
+      border-radius: 14px;
+      padding: 15px 20px;
       font-size: 13px;
+      box-shadow: var(--shadow-sm);
     }
-    .shift-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .shifts-strip strong { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .shift-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .shift-chip {
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
+      background: var(--primary-soft);
+      border: 1px solid #c7d2fe;
+      color: #312e81;
+      border-radius: 9px;
+      padding: 6px 11px;
       font-size: 12px;
+      font-weight: 500;
     }
+    .shift-chip strong { color: var(--primary); font-size: 12px; text-transform: none; letter-spacing: 0; }
 
     .table-wrap {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       overflow-x: auto;
+      box-shadow: var(--shadow-sm);
     }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { background: #f8fafc; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
-    tr:hover td { background: #f8fafc; cursor: pointer; }
-    .empty { padding: 36px; text-align: center; color: var(--muted); font-size: 14px; }
+    th, td { padding: 13px 15px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    th {
+      background: #f8fafc; color: var(--muted); font-size: 11px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+    }
+    tbody tr:hover td { background: #f5f7ff; cursor: pointer; }
+    .empty { padding: 44px 20px; text-align: center; color: var(--muted); font-size: 14px; }
 
-    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .ticket-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 4px 8px;
+      border-radius: 7px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .issue-tag {
+      background: #f1f5f9;
+      color: #334155;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
     .badge.OPEN { background: #fef3c7; color: #92400e; }
+    .badge.OPEN::before { background: #f59e0b; }
     .badge.IN_PROGRESS { background: #dbeafe; color: #1e40af; }
+    .badge.IN_PROGRESS::before { background: #3b82f6; }
     .badge.RESOLVED { background: #dcfce7; color: #166534; }
+    .badge.RESOLVED::before { background: #10b981; }
 
     .btn {
-      padding: 8px 13px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid #d7dfea;
       background: #fff;
       color: var(--text);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
+      transition: all 0.15s;
     }
+    .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
     .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.primary:hover { background: var(--primary-hover); }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      background: #fff; border-radius: 14px; max-width: 600px; width: 100%;
-      max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+      background: #fff; border-radius: 18px; max-width: 640px; width: 100%;
+      max-height: 90vh; overflow-y: auto; padding: 24px 26px;
+      box-shadow: 0 28px 65px rgba(15, 23, 42, 0.28);
+      animation: modalIn 0.18s ease-out;
     }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .modal-header h2 { margin: 0; font-size: 17px; }
-    .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); }
-    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
-    .detail-item .k { color: var(--muted); font-size: 11px; text-transform: uppercase; }
-    .detail-item .v { margin-top: 2px; font-weight: 500; }
-    .desc-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; white-space: pre-wrap; margin-bottom: 14px; }
-    .attachment-box img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 8px; }
-    .status-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+    .close-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: #f1f5f9; border: none; font-size: 19px;
+      cursor: pointer; color: var(--muted); display: grid; place-items: center;
+    }
+    .close-btn:hover { background: #e2e8f0; color: var(--text); }
+    .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px; font-size: 13px; }
+    .detail-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; }
+    .detail-item .k { color: var(--muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .detail-item .v { margin-top: 3px; font-weight: 600; word-break: break-word; }
+    .section-label { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .desc-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 13px 14px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; margin-bottom: 14px; }
+    .attachment-box img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; }
+    .status-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1 id="pageTitle">Support Person Dashboard</h1>
-      <div class="sub">Personal Assigned Ticket Queue &amp; Weekly Shifts</div>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <div>
+        <h1 id="pageTitle">Support Person Dashboard</h1>
+        <div class="sub">Personal Assigned Ticket Queue &amp; Weekly Shifts</div>
+      </div>
     </div>
     <nav class="nav">
       <a href="/dashboard">All Tickets</a>
       <a href="/admin">Admin &amp; Schedule</a>
       <a href="/agent" class="active">Agent View</a>
-      <a href="/chat" target="_blank">Open Support Chat</a>
+      <a href="/chat" target="_blank">Support Chat &#8599;</a>
     </nav>
   </header>
 
   <main>
     <section class="selector-bar">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <label for="agentSelect" style="font-size:13px;color:#64748b;font-weight:600;">Support Person:</label>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div class="avatar" id="agentAvatar">?</div>
+        <label for="agentSelect" style="font-size:12.5px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;">Support Person</label>
         <select id="agentSelect"></select>
         <span class="pill off" id="shiftPill">Off Shift</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <select id="statusFilter" style="padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;font-size:13px;">
+        <select id="statusFilter">
           <option value="">All Statuses</option>
           <option value="OPEN">OPEN</option>
           <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -177,14 +309,14 @@
     </section>
 
     <section class="kpis">
-      <div class="kpi"><div class="label">My Total Tickets</div><div class="value" id="kpiTotal">0</div></div>
-      <div class="kpi"><div class="label">Open</div><div class="value" id="kpiOpen">0</div></div>
-      <div class="kpi"><div class="label">In Progress</div><div class="value" id="kpiProgress">0</div></div>
-      <div class="kpi"><div class="label">Resolved</div><div class="value" id="kpiResolved">0</div></div>
+      <div class="kpi" style="--accent:#4f46e5;"><div class="label">My Total Tickets</div><div class="value" id="kpiTotal">0</div></div>
+      <div class="kpi" style="--accent:#f59e0b;"><div class="label">Open</div><div class="value" id="kpiOpen">0</div></div>
+      <div class="kpi" style="--accent:#3b82f6;"><div class="label">In Progress</div><div class="value" id="kpiProgress">0</div></div>
+      <div class="kpi" style="--accent:#10b981;"><div class="label">Resolved</div><div class="value" id="kpiResolved">0</div></div>
     </section>
 
     <section class="shifts-strip">
-      <strong>My Weekly Shifts:</strong>
+      <strong>My Weekly Shifts</strong>
       <div class="shift-chips" id="myShifts">Loading...</div>
     </section>
 
@@ -212,14 +344,14 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modalTitle">Ticket Details</h2>
-        <button class="close-btn" id="closeModalBtn">&times;</button>
+        <button class="close-btn" id="closeModalBtn" aria-label="Close">&times;</button>
       </div>
       <div class="detail-grid" id="modalMeta"></div>
-      <div class="detail-item"><div class="k">Description</div></div>
+      <div class="section-label">Description</div>
       <div class="desc-box" id="modalDesc"></div>
       <div class="attachment-box" id="modalAttachment"></div>
       <div class="status-actions">
-        <span style="font-size:12px;color:#64748b;font-weight:600;">Update Status:</span>
+        <span style="font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;">Update Status:</span>
         <button class="btn" data-status="OPEN">OPEN</button>
         <button class="btn" data-status="IN_PROGRESS">IN_PROGRESS</button>
         <button class="btn primary" data-status="RESOLVED">RESOLVED</button>
@@ -263,8 +395,8 @@
         if (!ov) {
           ov = document.createElement("div");
           ov.id = "passkeyOverlay";
-          ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:999;";
-          ov.innerHTML = `<form id="pkForm" style="background:#fff;padding:24px;border-radius:12px;width:320px;box-shadow:0 20px 50px rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:12px;font-family:sans-serif;"><h3 style="margin:0;font-size:16px;">Staff Passkey Required</h3><input id="pkInput" type="password" placeholder="Enter staff passkey" style="padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" required /><button type="submit" style="padding:9px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Unlock Dashboard</button></form>`;
+          ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:999;";
+          ov.innerHTML = `<form id="pkForm" style="background:#fff;padding:24px;border-radius:16px;width:330px;box-shadow:0 24px 55px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:12px;font-family:inherit;"><h3 style="margin:0;font-size:16px;">Staff Passkey Required</h3><input id="pkInput" type="password" placeholder="Enter staff passkey" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;" required /><button type="submit" style="padding:10px;border:none;border-radius:9px;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer;">Unlock Dashboard</button></form>`;
           document.body.appendChild(ov);
         }
         ov.style.display = "flex";
@@ -283,6 +415,7 @@
       });
       return _passkeyPromise;
     }
+
     let currentAgent = new URLSearchParams(window.location.search).get("name") || "";
     let agents = [];
     let allTickets = [];
@@ -291,6 +424,10 @@
 
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function initials(name) {
+      return String(name || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase() || "?";
     }
 
     async function loadAll() {
@@ -322,6 +459,7 @@
     function renderAgentView() {
       const agentObj = agents.find((a) => a.name === currentAgent);
       document.getElementById("pageTitle").textContent = currentAgent ? `${currentAgent}'s Support Dashboard` : "Support Person Dashboard";
+      document.getElementById("agentAvatar").textContent = initials(currentAgent);
       const pill = document.getElementById("shiftPill");
       if (agentObj?.on_shift) {
         pill.textContent = "On Shift Now";
@@ -334,7 +472,7 @@
       const myShifts = scheduleShifts.filter((s) => s.assignee_name === currentAgent);
       const shiftsEl = document.getElementById("myShifts");
       shiftsEl.innerHTML = myShifts.length
-        ? myShifts.map((s) => `<span class="shift-chip"><strong>${esc(s.day)}</strong> ${esc(s.start_time)}–${esc(s.end_time)}${s.issue_types?.length ? ` · ${esc(s.issue_types.join(", "))}` : ""}</span>`).join("")
+        ? myShifts.map((s) => `<span class="shift-chip"><strong>${esc(s.day)}</strong> ${esc(s.start_time)}&ndash;${esc(s.end_time)}${s.issue_types?.length ? ` &middot; ${esc(s.issue_types.join(", "))}` : ""}</span>`).join("")
         : `<span style="color:#64748b;">No shifts assigned in weekly schedule.</span>`;
 
       const mine = allTickets.filter((t) => (t.assigned_to || "") === currentAgent);
@@ -354,13 +492,13 @@
 
       body.innerHTML = filtered.map((t) => `
         <tr data-id="${esc(t.id)}">
-          <td><strong>${esc(t.id)}</strong></td>
-          <td><span class="badge ${esc(t.status)}">${esc(t.status)}</span></td>
-          <td>${esc(t.company_name || t.name || "-")}</td>
-          <td><div>${esc(t.email_id || t.email || "-")}</div><div style="color:#64748b;font-size:12px;">${esc(t.mobile_number || t.contact || "-")}</div></td>
-          <td>${esc(t.issue_type || t.issue || "-")}</td>
-          <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.description || t.summary || "-")}</td>
-          <td>${esc(t.sla || "24 hrs")}</td>
+          <td><span class="ticket-id">${esc(t.id)}</span></td>
+          <td><span class="badge ${esc(t.status)}">${esc(String(t.status || "").replace("_", " "))}</span></td>
+          <td style="font-weight:600;">${esc(t.company_name || t.name || "-")}</td>
+          <td><div>${esc(t.email_id || t.email || "-")}</div><div style="color:#64748b;font-size:11.5px;margin-top:2px;">${esc(t.mobile_number || t.contact || "-")}</div></td>
+          <td><span class="issue-tag">${esc(t.issue_type || t.issue || "-")}</span></td>
+          <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#334155;">${esc(t.description || t.summary || "-")}</td>
+          <td style="white-space:nowrap;color:#475569;font-weight:500;">${esc(t.sla || "24 hrs")}</td>
         </tr>
       `).join("");
 
@@ -376,7 +514,7 @@
       selectedTicket = t;
       document.getElementById("modalTitle").textContent = `${t.id} — ${t.issue_type || t.issue || "-"}`;
       document.getElementById("modalMeta").innerHTML = `
-        <div class="detail-item"><div class="k">Status</div><div class="v"><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div></div>
+        <div class="detail-item"><div class="k">Status</div><div class="v"><span class="badge ${esc(t.status)}">${esc(String(t.status || "").replace("_", " "))}</span></div></div>
         <div class="detail-item"><div class="k">SLA</div><div class="v">${esc(t.sla || "24 hrs")}</div></div>
         <div class="detail-item"><div class="k">Company</div><div class="v">${esc(t.company_name || t.name || "-")}</div></div>
         <div class="detail-item"><div class="k">Assigned To</div><div class="v">${esc(t.assigned_to || "Unassigned")}</div></div>
@@ -395,7 +533,7 @@
             const allowedTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
             const safeType = allowedTypes.has((att.type || "").toLowerCase()) ? att.type.toLowerCase() : "image/png";
             const safeContent = String(att.content || "").replace(/[^A-Za-z0-9+/=]/g, "");
-            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment (${esc(att.filename)})</div></div>`;
+            attBox.innerHTML = `<div class="section-label">Attachment (${esc(att.filename)})</div>`;
             const img = document.createElement("img");
             img.src = `data:${safeType};base64,${safeContent}`;
             img.alt = String(att.filename || "attachment");
