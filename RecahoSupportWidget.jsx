@@ -9,6 +9,16 @@ const ISSUE_TYPES = [
   "Query",
 ];
 
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+function stripInternalTags(raw) {
+  return String(raw || "")
+    .split("\n[Account Context:")[0]
+    .replace(/\n\[Attachment:[^\]]*\| id=[^\]]*\]/g, "")
+    .trim();
+}
+
 /**
  * Drop-in React widget for the mysnaptrade / Recaho app.
  * Pass the logged-in user's details so the bot pre-fills ticket info automatically.
@@ -27,14 +37,26 @@ export default function RecahoSupportWidget({
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [pendingImage, setPendingImage] = useState(null);
+  const [errorNotice, setErrorNotice] = useState("");
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
+  const listRef = useRef(null);
   const imageCacheRef = useRef({});
+  const sessionIdRef = useRef(null);
+  const sessionPromiseRef = useRef(null);
+  const seenAgentIdsRef = useRef(new Set());
+  const awaitingReplyRef = useRef(false);
+  const lastSignatureRef = useRef("");
 
   const base = serverUrl.replace(/\/+$/, "");
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = listRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (distanceFromBottom < 120) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, typing]);
 
   useEffect(() => {
@@ -48,18 +70,32 @@ export default function RecahoSupportWidget({
           .filter((ev) => ev.kind === "message" && ev.data?.message)
           .map((ev) => {
             const raw = ev.data.message;
-            const cleanText = raw.split("\n[Account Context:")[0];
+            const role = ev.source === "customer" ? "user" : "agent";
             return {
               id: ev.id,
-              role: ev.source === "customer" ? "user" : "agent",
-              text: cleanText,
+              role,
+              text: role === "user" ? stripInternalTags(raw) : raw,
               image: imageCacheRef.current[raw] || null,
             };
           });
 
-        if (ordered.length > 0) {
-          const last = ordered[ordered.length - 1];
-          if (last.role === "agent") setTyping(false);
+        if (ordered.length === 0) return;
+
+        let sawNewAgentMsg = false;
+        for (const m of ordered) {
+          if (m.role === "agent" && !seenAgentIdsRef.current.has(m.id)) {
+            seenAgentIdsRef.current.add(m.id);
+            sawNewAgentMsg = true;
+          }
+        }
+        if (sawNewAgentMsg && awaitingReplyRef.current) {
+          awaitingReplyRef.current = false;
+          setTyping(false);
+        }
+
+        const sig = ordered.map((m) => `${m.id}:${m.text.length}:${m.image ? 1 : 0}`).join("|");
+        if (sig !== lastSignatureRef.current) {
+          lastSignatureRef.current = sig;
           setMessages(ordered);
         }
       } catch (_) {}
@@ -78,20 +114,37 @@ export default function RecahoSupportWidget({
   }
 
   async function ensureSession() {
-    if (sessionId) return sessionId;
-    const res = await fetch(`${base}/sessions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ agent_id: "recaho-support", allow_greeting: false }),
-    });
-    const data = await res.json();
-    setSessionId(data.id);
-    await syncAuthToken(data.id).catch(() => {});
-    return data.id;
+    if (sessionIdRef.current) return sessionIdRef.current;
+    if (sessionPromiseRef.current) return sessionPromiseRef.current;
+
+    sessionPromiseRef.current = (async () => {
+      const res = await fetch(`${base}/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agent_id: "recaho-support", allow_greeting: false }),
+      });
+      if (!res.ok) throw new Error(`Failed to start session (HTTP ${res.status})`);
+      const data = await res.json();
+      if (!data?.id) throw new Error("Invalid session response from server");
+      sessionIdRef.current = data.id;
+      seenAgentIdsRef.current = new Set();
+      awaitingReplyRef.current = false;
+      lastSignatureRef.current = "";
+      setSessionId(data.id);
+      await syncAuthToken(data.id).catch(() => {});
+      return data.id;
+    })();
+
+    try {
+      return await sessionPromiseRef.current;
+    } finally {
+      sessionPromiseRef.current = null;
+    }
   }
 
   async function sendText(text, imgObj = null) {
     if (!text && !imgObj) return;
+    setErrorNotice("");
     try {
       const sid = await ensureSession();
       await syncAuthToken(sid).catch(() => {});
@@ -116,6 +169,7 @@ export default function RecahoSupportWidget({
       const payload = `${text || "Attached an image"}${attachmentNote}${userContext}`;
       if (imgObj?.dataUrl) imageCacheRef.current[payload] = imgObj.dataUrl;
 
+      awaitingReplyRef.current = true;
       setMessages((prev) => [
         ...prev,
         { id: `local-${Date.now()}`, role: "user", text: text || "Attached an image", image: imgObj?.dataUrl },
@@ -129,6 +183,7 @@ export default function RecahoSupportWidget({
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     } catch (err) {
+      awaitingReplyRef.current = false;
       setTyping(false);
       setMessages((prev) => [
         ...prev,
@@ -140,8 +195,21 @@ export default function RecahoSupportWidget({
   function handleFile(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const rawMime = (file.type || "").toLowerCase();
+    const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+    if (!ALLOWED_IMAGE_TYPES.has(mime)) {
+      setErrorNotice("Please select a PNG, JPEG, GIF, or WEBP image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setErrorNotice("Image exceeds the 5 MB limit.");
+      e.target.value = "";
+      return;
+    }
+    setErrorNotice("");
     const reader = new FileReader();
-    reader.onload = () => setPendingImage({ name: file.name, type: file.type || "image/png", dataUrl: reader.result });
+    reader.onload = () => setPendingImage({ name: file.name, type: mime, dataUrl: reader.result });
     reader.readAsDataURL(file);
   }
 
@@ -161,7 +229,7 @@ export default function RecahoSupportWidget({
       <button
         onClick={() => {
           setOpen(true);
-          ensureSession();
+          ensureSession().catch((err) => setErrorNotice(err.message));
         }}
         style={{
           position: "fixed",
@@ -208,7 +276,7 @@ export default function RecahoSupportWidget({
         </button>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ background: "#f3f4f6", padding: "10px 12px", borderRadius: 10, fontSize: 13 }}>
           Hi{companyName ? ` (${companyName})` : ""}! Select an issue or describe your problem:
         </div>
@@ -247,10 +315,25 @@ export default function RecahoSupportWidget({
         <div ref={bottomRef} />
       </div>
 
+      {errorNotice && (
+        <div style={{ padding: "6px 12px", borderTop: "1px solid #fecaca", background: "#fef2f2", color: "#b91c1c", fontSize: 12 }}>
+          {errorNotice}
+        </div>
+      )}
+
       {pendingImage && (
         <div style={{ padding: "6px 12px", borderTop: "1px solid #e5e7eb", fontSize: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>📎 {pendingImage.name}</span>
-          <button type="button" onClick={() => setPendingImage(null)} style={{ border: "none", background: "none", cursor: "pointer" }}>Remove</button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingImage(null);
+              if (fileRef.current) fileRef.current.value = "";
+            }}
+            style={{ border: "none", background: "none", cursor: "pointer" }}
+          >
+            Remove
+          </button>
         </div>
       )}
 

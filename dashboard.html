@@ -370,7 +370,7 @@
         renderTable();
       } catch (err) {
         document.getElementById("ticketsBody").innerHTML =
-          `<tr><td colspan="8" class="empty">Failed to load tickets from ${esc(API_BASE)}/tickets (${esc(err.message)})</td></tr>`;
+          `<tr><td colspan="9" class="empty">Failed to load tickets from ${esc(API_BASE)}/tickets (${esc(err.message)})</td></tr>`;
       }
     }
 
@@ -450,8 +450,14 @@
           const res = await apiFetch(`/attachments/${encodeURIComponent(t.attachmentId)}`);
           if (res.ok) {
             const att = await res.json();
-            const src = `data:${att.type || "image/png"};base64,${att.content}`;
-            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment (${esc(att.filename)})</div></div><img src="${src}" alt="${esc(att.filename)}" />`;
+            const allowedTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+            const safeType = allowedTypes.has((att.type || "").toLowerCase()) ? att.type.toLowerCase() : "image/png";
+            const safeContent = String(att.content || "").replace(/[^A-Za-z0-9+/=]/g, "");
+            attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment (${esc(att.filename)})</div></div>`;
+            const img = document.createElement("img");
+            img.src = `data:${safeType};base64,${safeContent}`;
+            img.alt = String(att.filename || "attachment");
+            attBox.appendChild(img);
           } else {
             attBox.innerHTML = `<div class="detail-item"><div class="k">Attachment</div><div class="v">Not found (${esc(t.attachmentId)})</div></div>`;
           }

@@ -203,6 +203,8 @@
               <th>End</th>
               <th>Support Person</th>
               <th>Email</th>
+              <th>Role</th>
+              <th>Auto-Assign</th>
               <th>Issue Types (optional, | separated)</th>
               <th></th>
             </tr>
@@ -320,32 +322,55 @@
       if (text) setTimeout(() => { el.textContent = ""; }, 4000);
     }
 
+    function agentHref(name) {
+      if (!_isStaticHost) return `/agent?name=${encodeURIComponent(name)}`;
+      const q = new URLSearchParams({ name });
+      const srv = _params.get("server") || localStorage.getItem("recaho_server_url");
+      if (srv) q.set("server", srv);
+      return `agent.html?${q.toString()}`;
+    }
+
+    async function readErrorDetail(res) {
+      try {
+        const data = await res.json();
+        return data?.detail || `HTTP ${res.status}`;
+      } catch {
+        return `HTTP ${res.status}`;
+      }
+    }
+
     async function loadSchedule(weekParam = selectedWeek) {
-      const res = await apiFetch(`/schedule?week=${encodeURIComponent(weekParam)}`);
-      const data = await res.json();
-      shifts = data.shifts || [];
-      selectedWeek = data.week || weekParam;
-      activeWeek = data.active_week || "WEEK 1";
-      currentDay = data.current_day || "";
-      onShiftNow = data.on_shift_now || [];
+      try {
+        const res = await apiFetch(`/schedule?week=${encodeURIComponent(weekParam)}`);
+        if (!res.ok) throw new Error(await readErrorDetail(res));
+        const data = await res.json();
+        shifts = data.shifts || [];
+        selectedWeek = data.week || weekParam;
+        activeWeek = data.active_week || "WEEK 1";
+        currentDay = data.current_day || "";
+        onShiftNow = data.on_shift_now || [];
 
-      const weekSel = document.getElementById("weekSelect");
-      const weeks = data.available_weeks || ["WEEK 1", "WEEK 2", "WEEK 3", "WEEK 4"];
-      weekSel.innerHTML = [
-        ...weeks.map((w) => `<option value="${esc(w)}" ${w === selectedWeek ? "selected" : ""}>${esc(w)}${w === activeWeek ? " (Active)" : ""}</option>`),
-        `<option value="__ADD_WEEK__">+ Add Week...</option>`,
-      ].join("");
+        const weekSel = document.getElementById("weekSelect");
+        const weeks = data.available_weeks || ["WEEK 1", "WEEK 2", "WEEK 3", "WEEK 4"];
+        weekSel.innerHTML = [
+          ...weeks.map((w) => `<option value="${esc(w)}" ${w === selectedWeek ? "selected" : ""}>${esc(w)}${w === activeWeek ? " (Active)" : ""}</option>`),
+          `<option value="__ADD_WEEK__">+ Add Week...</option>`,
+        ].join("");
 
-      const isActive = selectedWeek === activeWeek;
-      document.getElementById("activeWeekBadge").style.display = isActive ? "" : "none";
-      document.getElementById("setActiveWeekBtn").style.display = isActive ? "none" : "";
+        const isActive = selectedWeek === activeWeek;
+        document.getElementById("activeWeekBadge").style.display = isActive ? "" : "none";
+        document.getElementById("setActiveWeekBtn").style.display = isActive ? "none" : "";
 
-      const bar = document.getElementById("onShiftBar");
-      bar.innerHTML = `
-        <span><strong>Now:</strong> ${esc(currentDay)} ${esc(data.current_time)} · <strong>Viewing:</strong> ${esc(selectedWeek)}</span>
-        <span><strong>On Shift Now:</strong> ${onShiftNow.length ? esc(onShiftNow.join(", ")) : "No one scheduled right now"}</span>
-      `;
-      renderSchedule();
+        const bar = document.getElementById("onShiftBar");
+        bar.innerHTML = `
+          <span><strong>Now:</strong> ${esc(currentDay)} ${esc(data.current_time)} · <strong>Viewing:</strong> ${esc(selectedWeek)}</span>
+          <span><strong>On Shift Now:</strong> ${onShiftNow.length ? esc(onShiftNow.join(", ")) : "No one scheduled right now"}</span>
+        `;
+        renderSchedule();
+      } catch (err) {
+        showMsg(`Failed to load schedule: ${err.message}`, true);
+        document.getElementById("onShiftBar").textContent = `Could not load schedule (${err.message}).`;
+      }
     }
 
     function renderMatrix() {
@@ -373,7 +398,7 @@
         return `
           <tr>
             <td style="white-space:nowrap;">
-              <a href="${_isStaticHost ? `agent.html?name=${encodeURIComponent(person)}` : `/agent?name=${encodeURIComponent(person)}`}" style="text-decoration:none;color:#0f172a;font-weight:600;">${esc(person)}</a>
+              <a href="${agentHref(person)}" style="text-decoration:none;color:#0f172a;font-weight:600;">${esc(person)}</a>
               ${isOnNow ? `<span class="pill on" style="margin-left:6px;">On</span>` : ""}
             </td>
             ${cells}
@@ -388,7 +413,7 @@
       const dayFilter = document.getElementById("dayFilter").value;
       const indexed = shifts.map((s, idx) => ({ s, idx })).filter((x) => !dayFilter || x.s.day === dayFilter);
       if (!indexed.length) {
-        body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">No shifts for this filter. Click "+ Add Shift" to add one.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">No shifts for this filter. Click "+ Add Shift" to add one.</td></tr>`;
         return;
       }
       body.innerHTML = indexed.map(({ s, idx }) => `
@@ -402,6 +427,13 @@
           <td><input class="cell f-end" type="time" value="${esc(s.end_time || "18:00")}" /></td>
           <td><input class="cell f-name" type="text" value="${esc(s.assignee_name)}" placeholder="Name" /></td>
           <td><input class="cell f-email" type="email" value="${esc(s.assignee_email)}" placeholder="email@recaho.com" /></td>
+          <td>
+            <select class="cell f-role">
+              <option value="Support Executive" ${(s.role || "Support Executive") === "Support Executive" ? "selected" : ""}>Support Executive</option>
+              <option value="Support Manager" ${s.role === "Support Manager" ? "selected" : ""}>Support Manager</option>
+            </select>
+          </td>
+          <td style="text-align:center;"><input class="f-auto" type="checkbox" ${s.auto_assign !== false ? "checked" : ""} /></td>
           <td><input class="cell f-issues" type="text" value="${esc((s.issue_types || []).join(" | "))}" placeholder="All (or Printer Issue | Data Issue)" /></td>
           <td><button class="btn sm" onclick="removeRow(${idx})">Remove</button></td>
         </tr>
@@ -434,8 +466,8 @@
           assignee_name: tr.querySelector(".f-name").value.trim(),
           assignee_email: tr.querySelector(".f-email").value.trim(),
           issue_types: tr.querySelector(".f-issues").value.split(/[|;]/).map((x) => x.trim()).filter(Boolean),
-          role: prev.role || "Support Executive",
-          auto_assign: prev.auto_assign !== false,
+          role: tr.querySelector(".f-role")?.value || prev.role || "Support Executive",
+          auto_assign: tr.querySelector(".f-auto") ? tr.querySelector(".f-auto").checked : prev.auto_assign !== false,
         };
       });
       return updated.filter((s) => s && s.assignee_name);
@@ -448,91 +480,104 @@
     };
 
     async function loadAgentsAndQueue() {
-      const [agRes, tkRes] = await Promise.all([
-        apiFetch("/team"),
-        apiFetch("/tickets"),
-      ]);
-      agents = await agRes.json();
-      const tickets = await tkRes.json();
+      try {
+        const [agRes, tkRes] = await Promise.all([
+          apiFetch("/team"),
+          apiFetch("/tickets"),
+        ]);
+        if (!agRes.ok) throw new Error(await readErrorDetail(agRes));
+        if (!tkRes.ok) throw new Error(await readErrorDetail(tkRes));
+        agents = await agRes.json();
+        const tickets = await tkRes.json();
 
-      const grid = document.getElementById("agentGrid");
-      if (!agents.length) {
-        grid.innerHTML = `<div style="color:#64748b;font-size:13px;">No support agents yet. Add people in the weekly schedule above.</div>`;
-      } else {
-        const nextUp = agents.find((a) => a.on_shift && a.auto_assign !== false)?.name || "";
-        grid.innerHTML = agents.map((a) => `
-          <div class="agent-card">
-            <div class="top">
-              <span class="name">${esc(a.name)}</span>
-              <span style="display:flex;gap:4px;align-items:center;">
-                ${a.name === nextUp ? `<span class="pill next">Next Up</span>` : ""}
-                <span class="pill ${a.on_shift ? "on" : "off"}">${a.on_shift ? "On Shift" : "Off Shift"}</span>
-              </span>
-            </div>
-            <div style="font-size:12px;color:#64748b;">${esc(a.role || "Support Executive")} · ${esc(a.email || "No email")}</div>
-            <div class="agent-stats">
-              <span>Load Score: <strong>${a.workload_score ?? 0}</strong></span>
-              <span>Open: <strong>${a.open}</strong></span>
-              <span>In Prog: <strong>${a.in_progress}</strong></span>
-              <span>Resolved: <strong>${a.resolved}</strong></span>
-            </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:4px;">
-                <span>Progress</span>
-                <span>${a.total ? `${a.resolved}/${a.total} (${a.completion_rate}%)` : "Ready (0 tickets)"}</span>
+        const grid = document.getElementById("agentGrid");
+        if (!agents.length) {
+          grid.innerHTML = `<div style="color:#64748b;font-size:13px;">No support agents yet. Add people in the weekly schedule above.</div>`;
+        } else {
+          const nextUp = agents.find((a) => a.on_shift && a.auto_assign !== false)?.name || "";
+          grid.innerHTML = agents.map((a) => `
+            <div class="agent-card">
+              <div class="top">
+                <span class="name">${esc(a.name)}</span>
+                <span style="display:flex;gap:4px;align-items:center;">
+                  ${a.name === nextUp ? `<span class="pill next">Next Up</span>` : ""}
+                  <span class="pill ${a.on_shift ? "on" : "off"}">${a.on_shift ? "On Shift" : "Off Shift"}</span>
+                </span>
               </div>
-              <div class="progress-wrap"><div class="progress-bar" style="width:${a.total ? a.completion_rate : 100}%"></div></div>
+              <div style="font-size:12px;color:#64748b;">${esc(a.role || "Support Executive")} · ${esc(a.email || "No email")}</div>
+              <div class="agent-stats">
+                <span>Load Score: <strong>${a.workload_score ?? 0}</strong></span>
+                <span>Open: <strong>${a.open}</strong></span>
+                <span>In Prog: <strong>${a.in_progress}</strong></span>
+                <span>Resolved: <strong>${a.resolved}</strong></span>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:4px;">
+                  <span>Progress</span>
+                  <span>${a.total ? `${a.resolved}/${a.total} (${a.completion_rate}%)` : "Ready (0 tickets)"}</span>
+                </div>
+                <div class="progress-wrap"><div class="progress-bar" style="width:${a.total ? a.completion_rate : 100}%"></div></div>
+              </div>
+              <a href="${agentHref(a.name)}">Open ${esc(a.name)}'s Dashboard &rarr;</a>
             </div>
-            <a href="${_isStaticHost ? `agent.html?name=${encodeURIComponent(a.name)}` : `/agent?name=${encodeURIComponent(a.name)}`}">Open ${esc(a.name)}'s Dashboard &rarr;</a>
-          </div>
-        `).join("");
-      }
+          `).join("");
+        }
 
-      const agentNames = Array.from(new Set(agents.map((a) => a.name)));
-      const qBody = document.getElementById("queueBody");
-      if (!tickets.length) {
-        qBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">No tickets yet.</td></tr>`;
-        return;
+        const agentNames = Array.from(new Set(agents.map((a) => a.name)));
+        const qBody = document.getElementById("queueBody");
+        if (!tickets.length) {
+          qBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">No tickets yet.</td></tr>`;
+          return;
+        }
+        qBody.innerHTML = tickets.map((t) => {
+          const assigned = t.assigned_to || "";
+          const opts = ["", ...agentNames];
+          if (assigned && !opts.includes(assigned)) opts.push(assigned);
+          return `
+            <tr>
+              <td><strong>${esc(t.id)}</strong></td>
+              <td>${esc(t.company_name || t.name || "-")}</td>
+              <td>${esc(t.issue_type || t.issue || "-")}</td>
+              <td style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.description || t.summary || "-")}</td>
+              <td>
+                <select class="cell" onchange="updateTicket('${esc(t.id)}', { status: this.value })">
+                  ${["OPEN", "IN_PROGRESS", "RESOLVED"].map((st) => `<option value="${st}" ${t.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+              </td>
+              <td>
+                <select class="cell" onchange="updateTicket('${esc(t.id)}', { assigned_to: this.value })">
+                  ${opts.map((name) => `<option value="${esc(name)}" ${assigned === name ? "selected" : ""}>${name ? esc(name) : "Unassigned"}</option>`).join("")}
+                </select>
+                ${t.assignment_reason ? `<div style="font-size:11px;color:#64748b;margin-top:3px;">${esc(t.assignment_reason)}</div>` : ""}
+              </td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        showMsg(`Failed to load team/tickets: ${err.message}`, true);
+        document.getElementById("agentGrid").innerHTML = `<div style="color:#dc2626;font-size:13px;">Could not load team (${esc(err.message)}).</div>`;
+        document.getElementById("queueBody").innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:24px;">Could not load tickets (${esc(err.message)}).</td></tr>`;
       }
-      qBody.innerHTML = tickets.map((t) => {
-        const assigned = t.assigned_to || "";
-        const opts = ["", ...agentNames];
-        if (assigned && !opts.includes(assigned)) opts.push(assigned);
-        return `
-          <tr>
-            <td><strong>${esc(t.id)}</strong></td>
-            <td>${esc(t.company_name || t.name || "-")}</td>
-            <td>${esc(t.issue_type || t.issue || "-")}</td>
-            <td style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.description || t.summary || "-")}</td>
-            <td>
-              <select class="cell" onchange="updateTicket('${esc(t.id)}', { status: this.value })">
-                ${["OPEN", "IN_PROGRESS", "RESOLVED"].map((st) => `<option value="${st}" ${t.status === st ? "selected" : ""}>${st}</option>`).join("")}
-              </select>
-            </td>
-            <td>
-              <select class="cell" onchange="updateTicket('${esc(t.id)}', { assigned_to: this.value })">
-                ${opts.map((name) => `<option value="${esc(name)}" ${assigned === name ? "selected" : ""}>${name ? esc(name) : "Unassigned"}</option>`).join("")}
-              </select>
-              ${t.assignment_reason ? `<div style="font-size:11px;color:#64748b;margin-top:3px;">${esc(t.assignment_reason)}</div>` : ""}
-            </td>
-          </tr>
-        `;
-      }).join("");
     }
 
     window.updateTicket = async (id, patch) => {
-      await apiFetch(`/tickets/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      await loadAgentsAndQueue();
+      try {
+        const res = await apiFetch(`/tickets/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) throw new Error(await readErrorDetail(res));
+        await loadAgentsAndQueue();
+      } catch (err) {
+        showMsg(`Update failed: ${err.message}`, true);
+      }
     };
 
     document.getElementById("addRowBtn").addEventListener("click", () => {
       shifts = collectScheduleRows();
       const activeDay = document.getElementById("dayFilter").value || currentDay || "Monday";
-      shifts.push({ day: activeDay, start_time: "09:00", end_time: "18:00", assignee_name: "", assignee_email: "", issue_types: [] });
+      shifts.push({ day: activeDay, start_time: "09:00", end_time: "18:00", assignee_name: "", assignee_email: "", issue_types: [], role: "Support Executive", auto_assign: true });
       setViewMode("edit");
       renderSchedule();
     });
@@ -553,32 +598,47 @@
     });
 
     document.getElementById("setActiveWeekBtn").addEventListener("click", async () => {
-      await apiFetch("/schedule/active-week", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ week: selectedWeek }),
-      });
-      showMsg(`${selectedWeek} is now active for auto-assignment.`);
-      await Promise.all([loadSchedule(selectedWeek), loadAgentsAndQueue()]);
+      try {
+        const res = await apiFetch("/schedule/active-week", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ week: selectedWeek }),
+        });
+        if (!res.ok) throw new Error(await readErrorDetail(res));
+        showMsg(`${selectedWeek} is now active for auto-assignment.`);
+        await Promise.all([loadSchedule(selectedWeek), loadAgentsAndQueue()]);
+      } catch (err) {
+        showMsg(`Failed to switch active week: ${err.message}`, true);
+      }
     });
 
     document.getElementById("saveScheduleBtn").addEventListener("click", async () => {
-      shifts = collectScheduleRows();
-      const res = await apiFetch("/schedule", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shifts, week: selectedWeek, set_active: selectedWeek === activeWeek }),
-      });
-      const data = await res.json();
-      showMsg(`Saved ${data.count} shifts to ${data.week}.`);
-      await Promise.all([loadSchedule(selectedWeek), loadAgentsAndQueue()]);
+      try {
+        shifts = collectScheduleRows();
+        const res = await apiFetch("/schedule", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shifts, week: selectedWeek, set_active: selectedWeek === activeWeek }),
+        });
+        if (!res.ok) throw new Error(await readErrorDetail(res));
+        const data = await res.json();
+        showMsg(`Saved ${data.count} shifts to ${data.week}.`);
+        await Promise.all([loadSchedule(selectedWeek), loadAgentsAndQueue()]);
+      } catch (err) {
+        showMsg(`Failed to save schedule: ${err.message}`, true);
+      }
     });
 
     document.getElementById("autoAssignBtn").addEventListener("click", async () => {
-      const res = await apiFetch("/tickets/auto-assign", { method: "POST" });
-      const data = await res.json();
-      showMsg(`Auto-assigned ${data.assigned_count} ticket(s).`);
-      await loadAgentsAndQueue();
+      try {
+        const res = await apiFetch("/tickets/auto-assign", { method: "POST" });
+        if (!res.ok) throw new Error(await readErrorDetail(res));
+        const data = await res.json();
+        showMsg(`Auto-assigned ${data.assigned_count} ticket(s).`);
+        await loadAgentsAndQueue();
+      } catch (err) {
+        showMsg(`Auto-assign failed: ${err.message}`, true);
+      }
     });
 
     document.getElementById("uploadCsvBtn").addEventListener("click", () => {

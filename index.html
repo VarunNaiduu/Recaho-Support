@@ -76,9 +76,14 @@
       document.getElementById("serverUrl").value = window.location.origin;
     }
 
+    const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+    const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
     let sessionId = null;
     let pollTimer = null;
     let pendingImage = null;
+    let awaitingReply = false;
+    const seenAgentMsgIds = new Set();
     const msgNodes = {};
 
     function baseUrl() {
@@ -88,9 +93,20 @@
     function handleFileSelect(e) {
       const file = e.target.files[0];
       if (!file) return;
+      const mime = (file.type || "image/png").toLowerCase() === "image/jpg" ? "image/jpeg" : (file.type || "").toLowerCase();
+      if (!ALLOWED_IMAGE_TYPES.has(mime)) {
+        addMsg("Unsupported image format. Please select a PNG, JPEG, GIF, or WEBP image.", "system");
+        e.target.value = "";
+        return;
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        addMsg("Image exceeds the 5 MB limit. Please choose a smaller screenshot.", "system");
+        e.target.value = "";
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
-        pendingImage = { name: file.name, type: file.type || "image/png", dataUrl: reader.result };
+        pendingImage = { name: file.name, type: mime, dataUrl: reader.result };
         document.getElementById("previewImg").src = reader.result;
         document.getElementById("previewName").textContent = file.name;
         document.getElementById("previewBar").style.display = "flex";
@@ -143,6 +159,8 @@
 
     async function startSession() {
       if (pollTimer) clearInterval(pollTimer);
+      awaitingReply = false;
+      seenAgentMsgIds.clear();
       document.getElementById("messages").innerHTML = "";
       for (const k in msgNodes) delete msgNodes[k];
       const status = document.getElementById("status");
@@ -173,9 +191,16 @@
         const events = await res.json();
         for (const ev of events) {
           if (ev.kind === "message" && ev.source === "ai_agent" && ev.data?.message) {
-            const typingEl = document.getElementById("typing-indicator");
-            if (typingEl) typingEl.remove();
-            addMsg(ev.data.message, "agent", ev.id);
+            const isNew = !seenAgentMsgIds.has(ev.id);
+            const prevText = msgNodes[ev.id]?.textContent;
+            const textChanged = isNew || prevText !== ev.data.message;
+            seenAgentMsgIds.add(ev.id);
+            if (isNew && awaitingReply) {
+              awaitingReply = false;
+              const typingEl = document.getElementById("typing-indicator");
+              if (typingEl) typingEl.remove();
+            }
+            if (textChanged) addMsg(ev.data.message, "agent", ev.id);
           }
         }
       } catch (_) {}
@@ -187,6 +212,7 @@
       if (!sessionId) return;
       const display = text || "Attached an image";
       addMsg(display, "user", null, imageObj ? imageObj.dataUrl : null);
+      awaitingReply = true;
       const oldTyping = document.getElementById("typing-indicator");
       if (oldTyping) oldTyping.remove();
       const typing = document.createElement("div");
@@ -221,6 +247,7 @@
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
       } catch (err) {
+        awaitingReply = false;
         const t = document.getElementById("typing-indicator");
         if (t) t.remove();
         addMsg("Failed to send message: " + err.message, "system");
